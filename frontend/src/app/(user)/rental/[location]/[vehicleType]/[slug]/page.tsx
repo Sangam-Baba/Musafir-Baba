@@ -1,6 +1,8 @@
 import { notFound, permanentRedirect } from "next/navigation";
 import RentalPageClient from "./pageClient";
 import { rentalLocationSlug, rentalTypeSlug, rentalVehiclePath } from "@/lib/rentalUrl";
+import { getSpecialRentalPage, specialRentalMetadata } from "@/lib/rentalSpecial";
+import SpecialRentalPage from "@/components/rental-special/SpecialRentalPage";
 
 export interface IVehicleUserData {
   _id: string;
@@ -90,10 +92,15 @@ const getRelatedVehicles = async (slug: string, location: string) => {
 };
 
 export async function generateMetadata({ params }: { params: Promise<{ location: string, vehicleType: string, slug: string }> }) {
-  const { location, slug } = await params;
+  const { location, vehicleType, slug } = await params;
   const vehicle = await getVehicleBySlug(slug, location);
 
-  if (!vehicle) return { title: "Not Found" };
+  if (!vehicle) {
+    // Special page under a sub-category (/rental/{special-type}/{sub}/{slug}):
+    // looked up only when no vehicle has this slug, so vehicle pages are unchanged
+    const special = await getSpecialRentalPage(location, slug, vehicleType);
+    return special ? specialRentalMetadata(special) : { title: "Not Found" };
+  }
 
   // Always the vehicle's own /rental/{location}/{type}/{slug} URL. The stored
   // vehicle.canonicalUrl is not used: older records hold the previous
@@ -117,6 +124,9 @@ async function page({ params }: { params: Promise<{ location: string, vehicleTyp
   const vehicle = await getVehicleBySlug(slug, location);
 
   if (!vehicle) {
+    // Special page under a sub-category: same rule as in generateMetadata above
+    const special = await getSpecialRentalPage(location, slug, vehicleType);
+    if (special) return <SpecialRentalPage page={special} />;
     notFound();
   }
 

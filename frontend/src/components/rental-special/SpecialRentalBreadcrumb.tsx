@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Car, ChevronRightIcon, FileText, House, Tag, type LucideIcon } from "lucide-react";
+import { Car, ChevronRightIcon, FileText, House, Layers, Tag, type LucideIcon } from "lucide-react";
 
 // Breadcrumb of the special rental pages: Home › Rental › {special type} ›
 // {page}. Own component because the shared <Breadcrumb> guesses each crumb
@@ -17,16 +17,21 @@ interface Crumb {
 export default function SpecialRentalBreadcrumb({
   typeName,
   typeHref,
+  subName,
+  subHref,
   pageTitle,
 }: {
   typeName: string;
   typeHref?: string; // landing page URL when it exists and this is a detail page
+  subName?: string; // pages under a sub-category only
+  subHref?: string; // sub-category landing URL when it exists and this is a detail page
   pageTitle?: string; // detail pages only
 }) {
   const crumbs: Crumb[] = [
     { label: "Home", href: "/", Icon: House },
     { label: "Rental", href: "/rental", Icon: Car },
-    { label: typeName, href: pageTitle ? typeHref : undefined, Icon: Tag },
+    { label: typeName, href: pageTitle || subName ? typeHref : undefined, Icon: Tag },
+    ...(subName ? [{ label: subName, href: pageTitle ? subHref : undefined, Icon: Layers }] : []),
     ...(pageTitle ? [{ label: pageTitle, Icon: FileText }] : []),
   ];
 

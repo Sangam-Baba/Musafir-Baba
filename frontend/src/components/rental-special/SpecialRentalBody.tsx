@@ -57,10 +57,12 @@ export default function SpecialRentalBody({
   page,
   initialQuote,
   typeHref,
+  subHref,
 }: {
   page: SpecialRentalPageData;
   initialQuote?: Promise<RideQuote | null> | null;
   typeHref?: string;
+  subHref?: string;
 }) {
   const [initial] = useState<SpecialSearch>(() => ({
     pickup: page.searchFrom?.address ? page.searchFrom : { address: DEFAULT_FROM },
@@ -130,6 +132,8 @@ export default function SpecialRentalBody({
           <SpecialRentalBreadcrumb
             typeName={page.specialType.name}
             typeHref={typeHref}
+            subName={page.subCategory?.name}
+            subHref={subHref}
             pageTitle={
               page.slug
                 ? page.title || page.slug.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")

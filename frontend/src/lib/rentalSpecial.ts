@@ -40,13 +40,16 @@ export interface SpecialRentalPageData {
   author?: SpecialRentalAuthor | null;
   updatedAt?: string;
   specialType: { _id: string; name: string; slug: string };
+  subCategory?: { _id: string; name: string; slug: string } | null; // /rental/{type}/{sub}[/{slug}]
 }
 
 const LOOKUP_TIMEOUT_MS = 4000;
 
-export async function getSpecialRentalPage(type: string, slug = ""): Promise<SpecialRentalPageData | null> {
+// `sub` only for /rental/{type}/{sub}/{slug}; without it the request is the
+// same as it always was.
+export async function getSpecialRentalPage(type: string, slug = "", sub?: string): Promise<SpecialRentalPageData | null> {
   try {
-    const qs = new URLSearchParams({ type, slug });
+    const qs = new URLSearchParams({ type, slug, ...(sub ? { sub } : {}) });
     const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/rental-special/lookup?${qs}`, {
       next: { revalidate: 60 },
       signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
@@ -98,12 +101,13 @@ export async function getSpecialDefaultQuote(page: SpecialRentalPageData): Promi
 }
 
 export function specialRentalPath(page: SpecialRentalPageData): string {
-  const base = `/rental/${page.specialType.slug}`;
+  const base = `/rental/${page.specialType.slug}${page.subCategory ? `/${page.subCategory.slug}` : ""}`;
   return page.slug ? `${base}/${page.slug}` : base;
 }
 
+// A sub-category's own landing page defaults to the sub-category's name
 export function specialRentalHeading(page: SpecialRentalPageData): string {
-  return page.title || page.specialType.name;
+  return page.title || (page.subCategory && !page.slug ? page.subCategory.name : page.specialType.name);
 }
 
 // Same fields and rules as the other rental pages: own title/description,

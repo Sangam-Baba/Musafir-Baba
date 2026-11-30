@@ -12,6 +12,7 @@ interface PageRow {
   _id: string;
   slug?: string;
   specialType?: { _id: string } | null;
+  subCategory?: { _id: string } | null;
 }
 
 export default function SpecialTypeContentPage({ params }: { params: Promise<{ id: string }> }) {
@@ -30,6 +31,7 @@ export default function SpecialTypeContentPage({ params }: { params: Promise<{ i
   });
 
   if (isLoading) return <Loader size="lg" />;
-  const existing = (data?.data ?? []).find((p) => p.specialType?._id === id && !p.slug);
+  // (a sub-category's landing page also has no permalink, so it's excluded)
+  const existing = (data?.data ?? []).find((p) => p.specialType?._id === id && !p.slug && !p.subCategory);
   return <CreateEditRentalSpecialPage key={existing?._id ?? "new"} id={existing?._id ?? null} landingFor={id} />;
 }

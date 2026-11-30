@@ -25,6 +25,7 @@ interface Ref {
 interface SpecialPageRow {
   _id: string;
   specialType?: Ref | null;
+  subCategory?: Ref | null;
   slug?: string;
   title?: string;
   status: string;
@@ -41,7 +42,9 @@ const authFetch = async (accessToken: string, path: string, init: RequestInit = 
 };
 
 const pathOf = (row: SpecialPageRow) =>
-  row.specialType ? `/rental/${row.specialType.slug}${row.slug ? `/${row.slug}` : ""}` : null;
+  row.specialType
+    ? `/rental/${row.specialType.slug}${row.subCategory ? `/${row.subCategory.slug}` : ""}${row.slug ? `/${row.slug}` : ""}`
+    : null;
 
 const EDIT_BTN = "h-7 w-7 border-slate-200 text-slate-500 hover:border-orange-200 hover:bg-orange-50 hover:text-[#FE5300]";
 const DEL_BTN = "h-7 w-7 border-slate-200 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600";
@@ -73,7 +76,7 @@ export default function RentalSpecialPagesPage() {
       <RentalPageHeader
         icon={Sparkles}
         title="Special Pages"
-        description="Pages like /rental/wedding-car (landing) or /rental/wedding-car/delhi-to-agra: one banner, the ride search, content, SEO and FAQs. Special types are managed under Special Types."
+        description="Pages like /rental/wedding-car (landing), /rental/wedding-car/delhi-to-agra or, with a sub-category, /rental/wedding-car/delhi/luxury-cars: one banner, the ride search, content, SEO and FAQs. Special types and sub-categories are managed under Special Types and Special Sub-categories."
         actions={
           <Button size="sm" className={rPrimaryBtn} onClick={() => router.push("/admin/rental-special-pages/create")}>
             <Plus className="h-3.5 w-3.5" /> Add special page
@@ -110,6 +113,9 @@ export default function RentalSpecialPagesPage() {
                   <TableRow key={row._id} className="hover:bg-slate-50/70">
                     <TableCell className="py-2.5 pl-4 text-[13px] font-medium text-slate-900">
                       {row.specialType?.name ?? <span className="text-slate-400">— (deleted)</span>}
+                      {row.subCategory && (
+                        <span className="block text-[11px] font-normal text-slate-500">› {row.subCategory.name}</span>
+                      )}
                     </TableCell>
                     <TableCell className="py-2.5 text-[12px]">
                       {path ? (
@@ -135,10 +141,18 @@ export default function RentalSpecialPagesPage() {
                           title="Edit"
                           aria-label="Edit"
                           className={EDIT_BTN}
-                          onClick={() => router.push(`/admin/rental-special-pages/edit/${row._id}`)}
+                          onClick={() =>
+                            router.push(
+                              row.subCategory && !row.slug
+                                ? `/admin/rental-special-combo-pages/edit/${row._id}` // category + sub-category page
+                                : `/admin/rental-special-pages/edit/${row._id}`,
+                            )
+                          }
                         >
                           <Edit className="h-3.5 w-3.5" />
                         </Button>
+                        {/* category + sub-category pages are removed automatically */}
+                        {!(row.subCategory && !row.slug) && (
                         <Button
                           variant="outline"
                           size="icon"
@@ -146,13 +160,20 @@ export default function RentalSpecialPagesPage() {
                           aria-label="Delete"
                           className={DEL_BTN}
                           onClick={() => {
-                            if (confirm("Delete this special page? Its URL will show Not Found.")) {
+                            if (
+                              confirm(
+                                row.subCategory
+                                  ? "Delete this special page? Its URL will show Not Found. If it is the last page under this category + sub-category, that page is removed too."
+                                  : "Delete this special page? Its URL will show Not Found.",
+                              )
+                            ) {
                               deleteMutation.mutate(row._id);
                             }
                           }}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>

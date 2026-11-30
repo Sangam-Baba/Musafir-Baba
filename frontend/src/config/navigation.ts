@@ -14,6 +14,7 @@ import {
   Newspaper,
   UserRoundCheck,
   ListChecks,
+  Layers,
   Rocket,
   Briefcase,
   Cog,
@@ -321,6 +322,21 @@ export const NAV_GROUPS = [
         href: "/admin/rental-special-types",
         icon: ListChecks,
         permission: "master-vehicle-type",
+      },
+      {
+        // Optional /rental/{special-type}/{sub-category}[/{permalink}], usable under any
+        // special type; same access as Special Types
+        label: "Special Sub-categories",
+        href: "/admin/rental-special-subcategories",
+        icon: Layers,
+        permission: "master-vehicle-type",
+      },
+      {
+        // /rental/{special-type}/{sub-category} pages; same access as Special Pages
+        label: "Category + Sub-category Pages",
+        href: "/admin/rental-special-combo-pages",
+        icon: MapPin,
+        permission: "master-pickup-destination",
       },
       {
         // Pages for /rental/{city}/{special-type}[/{permalink}]; same access as City + Type Pages
