@@ -105,6 +105,22 @@ export function buildConfigUpdate(body = {}) {
   return update;
 }
 
+// Name of a saved vehicle type (main rate card or City rides) that this
+// update would remove, else null. Exported for tests.
+export function getRemovedVehicleType(saved, update) {
+  const lists = [
+    [saved?.vehicleTypes, update.vehicleTypes],
+    [saved?.cityPricing?.vehicleTypes, update["cityPricing.vehicleTypes"]],
+  ];
+  for (const [before, after] of lists) {
+    if (!Array.isArray(after)) continue; // not part of this save
+    const kept = new Set(after.map((v) => String(v?._id || "")).filter(Boolean));
+    const gone = (before || []).find((v) => !kept.has(String(v._id)));
+    if (gone) return gone.name || "a vehicle type";
+  }
+  return null;
+}
+
 // Turning pricing on with nothing to sell would leave riders with zero
 // vehicle options, so require at least one active vehicle type.
 export function getEnableError(config) {
@@ -172,8 +188,21 @@ export const updateRidePricingConfig = async (req, res) => {
       return res.status(400).json({ success: false, message: error.message });
     }
 
-    const config =
-      (await RidePricingConfig.findOne({ key: RIDE_PRICING_CONFIG_KEY })) || newDefaultConfig();
+    const saved = await RidePricingConfig.findOne({ key: RIDE_PRICING_CONFIG_KEY });
+    // Only admins / superadmins may delete vehicle types; for anyone else
+    // (staff given Ride Pricing access) a save that would drop one is refused.
+    // Everything else about saving is unchanged.
+    if (saved && !["admin", "superadmin"].includes(req.user?.role)) {
+      const removed = getRemovedVehicleType(saved, update);
+      if (removed) {
+        return res.status(403).json({
+          success: false,
+          message: `Only an admin can remove vehicle types ("${removed}"). Reload the page if someone else changed the rate card.`,
+        });
+      }
+    }
+
+    const config = saved || newDefaultConfig();
     config.set(update);
 
     const enableError = getEnableError(config) || getCityEnableError(config);

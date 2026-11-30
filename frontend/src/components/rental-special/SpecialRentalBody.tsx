@@ -28,6 +28,13 @@ async function fetchQuote(s: SpecialSearch): Promise<RideQuote> {
   return res.data;
 }
 
+// One way <-> 1-day round trip (back the same day) for the same route/date
+function companionSearch(s: SpecialSearch): SpecialSearch {
+  return s.tripType === "ROUND_TRIP"
+    ? { ...s, tripType: "ONE_WAY", returnDate: "" }
+    : { ...s, tripType: "ROUND_TRIP", returnDate: s.rideDate };
+}
+
 function validate(s: SpecialSearch): string | null {
   if (!s.pickup.address || !s.drop.address) return "Enter both pickup and drop locations";
   if (s.tripType === "ROUND_TRIP" && !s.returnDate) return "Please select a return date for your round trip";
@@ -58,11 +65,13 @@ export default function SpecialRentalBody({
   initialQuote,
   typeHref,
   subHref,
+  initialRoundTripQuote,
 }: {
   page: SpecialRentalPageData;
   initialQuote?: Promise<RideQuote | null> | null;
   typeHref?: string;
   subHref?: string;
+  initialRoundTripQuote?: Promise<RideQuote | null> | null;
 }) {
   const [initial] = useState<SpecialSearch>(() => ({
     pickup: page.searchFrom?.address ? page.searchFrom : { address: DEFAULT_FROM },
@@ -77,6 +86,46 @@ export default function SpecialRentalBody({
   const [isSearching, setIsSearching] = useState(() => validate(initial) === null);
   const [error, setError] = useState<string | null>(null);
   const userSearched = useRef(false); // a visitor's search always wins
+  // The other trip type for the same route (one way <-> 1-day round trip), so
+  // every card can show both prices. Purely extra: if it fails or is slow the
+  // cards just show the searched price, as before.
+  const [companion, setCompanion] = useState<RideQuote | null>(null);
+  const [companionLoading, setCompanionLoading] = useState(false);
+  const searchId = useRef(0); // ignores answers to an older search
+
+  // "Enquire" on a card: bring the form into view and make it obvious —
+  // glow + hint for a few seconds, cursor in its first field. The form
+  // itself (shared QueryForm) is unchanged.
+  const enquiryRef = useRef<HTMLDivElement>(null);
+  const [highlight, setHighlight] = useState<string | boolean>(false);
+  const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const highlightEnquiry = useCallback((vehicle?: string) => {
+    const el = enquiryRef.current;
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setHighlight(vehicle || true);
+    if (highlightTimer.current) clearTimeout(highlightTimer.current);
+    highlightTimer.current = setTimeout(() => setHighlight(false), 3500);
+    setTimeout(() => {
+      const field = el.querySelector<HTMLInputElement>("input:not([type=hidden]):not([type=checkbox]), textarea");
+      field?.focus({ preventScroll: true });
+    }, 600);
+  }, []);
+  useEffect(() => () => {
+    if (highlightTimer.current) clearTimeout(highlightTimer.current);
+  }, []);
+
+  const loadCompanion = useCallback((s: SpecialSearch, id: number) => {
+    setCompanionLoading(true);
+    fetchQuote(companionSearch(s))
+      .then((c) => {
+        if (id === searchId.current && c.offers.length) setCompanion(c);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (id === searchId.current) setCompanionLoading(false);
+      });
+  }, []);
 
   const run = useCallback(async (s: SpecialSearch, fromUser: boolean) => {
     const invalid = validate(s);
@@ -85,18 +134,22 @@ export default function SpecialRentalBody({
       return;
     }
     if (fromUser) userSearched.current = true;
+    const id = ++searchId.current;
+    setCompanion(null);
+    setCompanionLoading(false);
     setIsSearching(true);
     try {
       const q = await fetchQuote(s);
       setQuote(q);
       setError(q.offers.length ? null : "No vehicles currently serve this route");
+      if (q.offers.length) loadCompanion(s, id);
     } catch (e) {
       setQuote(null);
       setError(e instanceof Error ? e.message : "Could not fetch fare, please try again");
     } finally {
       setIsSearching(false);
     }
-  }, []);
+  }, [loadCompanion]);
 
   // Prices for the admin's route: the server's cached quote when it has one,
   // otherwise the same search from the browser
@@ -112,6 +165,18 @@ export default function SpecialRentalBody({
           setQuote(q);
           setError(null);
           setIsSearching(false);
+          // its 1-day round trip: the server's cached one, else the browser asks
+          const id = searchId.current;
+          setCompanionLoading(true);
+          Promise.resolve(initialRoundTripQuote ?? null)
+            .catch(() => null)
+            .then((c) => {
+              if (!active || userSearched.current || id !== searchId.current) return;
+              if (c?.offers?.length) {
+                setCompanion(c);
+                setCompanionLoading(false);
+              } else loadCompanion(initial, id);
+            });
         } else {
           run(initial, false);
         }
@@ -119,7 +184,7 @@ export default function SpecialRentalBody({
     return () => {
       active = false;
     };
-  }, [initialQuote, run, initial]);
+  }, [initialQuote, initialRoundTripQuote, run, initial, loadCompanion]);
 
   return (
     <>
@@ -155,7 +220,16 @@ export default function SpecialRentalBody({
               </section>
             )}
             <section className="mb-10">
-              <SpecialRentalFares quote={quote} isSearching={isSearching} error={error} title={page.pricesTitle} intro={page.pricesContent} />
+              <SpecialRentalFares
+                quote={quote}
+                companion={companion}
+                companionLoading={companionLoading}
+                isSearching={isSearching}
+                error={error}
+                title={page.pricesTitle}
+                intro={page.pricesContent}
+                onEnquire={highlightEnquiry}
+              />
             </section>
             {page.content && (
               <section className="visa-prose prose prose-base max-w-none text-black leading-relaxed prose-ul:pl-5 prose-ol:pl-5 prose-li:my-0 prose-p:mb-4 mb-10">
@@ -168,7 +242,18 @@ export default function SpecialRentalBody({
           <aside className="w-full md:w-[32%] lg:w-[28%]">
             <div className="flex flex-col gap-6 md:sticky md:top-24">
               <MinPrice quote={quote} isSearching={isSearching} />
-              <div id="enquiry" className="scroll-mt-28">
+              <div
+                id="enquiry"
+                ref={enquiryRef}
+                className={`relative scroll-mt-28 rounded-2xl transition-shadow duration-500 ${
+                  highlight ? "shadow-[0_0_0_4px_rgba(254,83,0,0.45),0_18px_40px_-12px_rgba(254,83,0,0.45)]" : ""
+                }`}
+              >
+                {highlight && (
+                  <div className="pointer-events-none absolute -top-3 left-1/2 z-10 -translate-x-1/2 animate-bounce whitespace-nowrap rounded-full bg-[#FE5300] px-3 py-1 text-[12px] font-semibold text-white shadow-lg">
+                    {highlight === true ? "Fill this form to get your quote" : `Fill this form for ${highlight}`}
+                  </div>
+                )}
                 <QueryForm />
               </div>
             </div>

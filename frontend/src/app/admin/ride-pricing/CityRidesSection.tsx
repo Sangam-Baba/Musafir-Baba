@@ -85,10 +85,12 @@ export function CityRidesSection({
   value,
   masterOn,
   onChange,
+  canDelete = true,
 }: {
   value: CityPricing;
   masterOn: boolean;
   onChange: (next: CityPricing) => void;
+  canDelete?: boolean; // only admins / superadmins remove vehicle types
 }) {
   const issues = getCityIssues(value);
   const setVehicle = (index: number, patch: Partial<CityVehicle>) =>
@@ -182,9 +184,11 @@ export function CityRidesSection({
                   <TableCell className="py-1.5"><div className="flex items-center gap-1"><Input type="number" min={0} value={v.freeWaitingMin} onChange={(e) => setVehicle(i, { freeWaitingMin: toNumber(e.target.value) })} className={cell} /><span className="text-xs text-slate-400">min</span></div></TableCell>
                   <TableCell className="py-1.5"><Input type="number" min={0} step={0.5} value={v.waitingChargePerMin} onChange={(e) => setVehicle(i, { waitingChargePerMin: toNumber(e.target.value) })} className={cell} /></TableCell>
                   <TableCell className="py-1.5">
+                    {canDelete && (
                     <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-slate-400 hover:text-red-600" onClick={() => removeVehicle(i)}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}

@@ -73,7 +73,7 @@ const QUOTE_TIMEOUT_MS = 15000;
 export const DEFAULT_RIDE_TIME = "10:00 AM";
 export const DEFAULT_FROM = "Delhi";
 
-export async function getSpecialDefaultQuote(page: SpecialRentalPageData): Promise<RideQuote | null> {
+async function defaultQuote(page: SpecialRentalPageData, tripType: "ONE_WAY" | "ROUND_TRIP"): Promise<RideQuote | null> {
   const pickup = page.searchFrom?.address ? page.searchFrom : { address: DEFAULT_FROM };
   const drop = page.searchTo;
   if (!drop?.address) return null;
@@ -84,9 +84,11 @@ export async function getSpecialDefaultQuote(page: SpecialRentalPageData): Promi
       body: JSON.stringify({
         pickup: { address: pickup.address, lat: pickup.lat, lng: pickup.lng },
         drop: { address: drop.address, lat: drop.lat, lng: drop.lng },
-        tripType: "ONE_WAY",
+        tripType,
         rideDate: new Date().toISOString().slice(0, 10),
         rideTime: DEFAULT_RIDE_TIME,
+        // 1-day round trip: back the same day (one-way requests unchanged)
+        ...(tripType === "ROUND_TRIP" ? { returnDate: new Date().toISOString().slice(0, 10) } : {}),
       }),
       cache: "force-cache",
       next: { revalidate: QUOTE_CACHE_SECONDS },
@@ -98,6 +100,16 @@ export async function getSpecialDefaultQuote(page: SpecialRentalPageData): Promi
   } catch {
     return null;
   }
+}
+
+export function getSpecialDefaultQuote(page: SpecialRentalPageData): Promise<RideQuote | null> {
+  return defaultQuote(page, "ONE_WAY");
+}
+
+// Same route as a 1-day round trip (return the same day), for the "Round
+// trip" price on each card. Same caching; null means the browser asks.
+export function getSpecialDefaultRoundTripQuote(page: SpecialRentalPageData): Promise<RideQuote | null> {
+  return defaultQuote(page, "ROUND_TRIP");
 }
 
 export function specialRentalPath(page: SpecialRentalPageData): string {

@@ -18,9 +18,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
-import { Calculator, Plus, Tags, Trash2 } from "lucide-react";
+import { Calculator, Images, Plus, Tags, Trash2 } from "lucide-react";
 import { FleetPage, FleetPageHeader, FleetPill, fleetTone } from "@/components/admin/fleet/FleetUI";
 import { CityRidesSection, CityPreviewTable, getCityIssues, type CityPricing, type CityPreviewFare } from "./CityRidesSection";
+import { VehicleDetailsDrawer, type VehicleDetail } from "./VehicleDetailsDrawer";
 
 // Must match PARTNER_VEHICLE_CATEGORIES in backend/src/models/RidePricingConfig.js
 // -- ride dispatch matches partners on these exact names.
@@ -200,7 +201,25 @@ function getRateCardIssues(vehicles: RateCardVehicle[]) {
 
 export default function RidePricingPage() {
   const accessToken = useAdminAuthStore((state) => state.accessToken) as string;
+  const role = useAdminAuthStore((state) => state.role) as string;
+  // Only admins / superadmins can remove vehicle types (backend rule too)
+  const canDelete = ["admin", "superadmin"].includes(role);
   const queryClient = useQueryClient();
+
+  // Car details (photos, fuel, AC, ...) per vehicle type, for the website's
+  // price cards. Separate from the rate card and saved from a side drawer.
+  const { data: detailsRes } = useQuery<{ data: VehicleDetail[] }>({
+    queryKey: ["adminRideVehicleDetails"],
+    queryFn: async () => {
+      const res = await fetch(`${API_BASE}/vehicle-details`, { headers: { Authorization: `Bearer ${accessToken}` } });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.message || "Could not load vehicle details");
+      return body;
+    },
+    enabled: !!accessToken,
+  });
+  const detailsById = new Map((detailsRes?.data ?? []).map((d) => [String(d.vehicleTypeId), d]));
+  const [detailsFor, setDetailsFor] = useState<RateCardVehicle | null>(null);
 
   const { data, isLoading, isError, error } = useQuery<ConfigApiResponse>({
     queryKey: ["adminRidePricing"],
@@ -229,6 +248,25 @@ export default function RidePricingPage() {
   }, [data, isDirty]);
 
   const issues = useMemo(() => (draft ? getRateCardIssues(draft.vehicleTypes) : []), [draft]);
+  const savedIds = new Set(data?.isSaved ? (data.data.vehicleTypes || []).map((v) => String(v._id)) : []);
+  const detailsButton = (vehicle: RateCardVehicle, compact = false) => {
+    const saved = !!vehicle._id && savedIds.has(String(vehicle._id));
+    const has = saved && detailsById.has(String(vehicle._id));
+    return (
+      <button
+        type="button"
+        disabled={!saved}
+        title={saved ? "Photos, fuel, AC and other car details" : "Save the rate card first, then add car details"}
+        className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium ${
+          saved ? "border-slate-200 text-slate-600 hover:border-orange-200 hover:bg-orange-50 hover:text-[#FE5300]" : "cursor-not-allowed border-slate-100 text-slate-300"
+        } ${compact ? "mt-5" : ""}`}
+        onClick={() => saved && setDetailsFor(vehicle)}
+      >
+        <Images className="h-3.5 w-3.5" />
+        {has ? "Details ✓" : "Details"}
+      </button>
+    );
+  };
 
   const update = (patch: Partial<RidePricingConfig>) => {
     setDraft((prev) => (prev ? { ...prev, ...patch } : prev));
@@ -498,6 +536,8 @@ export default function RidePricingPage() {
                         className={`h-8 bg-white text-sm ${!vehicle.name.trim() ? errorRing : ""}`}
                       />
                     </label>
+                    {detailsButton(vehicle, true)}
+                    {canDelete && (
                     <button
                       type="button"
                       aria-label={`Remove ${vehicle.name}`}
@@ -506,6 +546,7 @@ export default function RidePricingPage() {
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
+                    )}
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <label className="flex flex-col gap-1 text-xs text-slate-500">
@@ -630,6 +671,9 @@ export default function RidePricingPage() {
                         />
                       </TableCell>
                       <TableCell className="py-1.5">
+                        <div className="flex items-center gap-1">
+                          {detailsButton(vehicle)}
+                          {canDelete && (
                         <button
                           type="button"
                           aria-label={`Remove ${vehicle.name}`}
@@ -638,6 +682,8 @@ export default function RidePricingPage() {
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
@@ -735,7 +781,7 @@ export default function RidePricingPage() {
 
       {/* City rides */}
       {draft.cityPricing && (
-        <CityRidesSection value={draft.cityPricing} masterOn={draft.enabled} onChange={(cityPricing) => update({ cityPricing })} />
+        <CityRidesSection value={draft.cityPricing} masterOn={draft.enabled} canDelete={canDelete} onChange={(cityPricing) => update({ cityPricing })} />
       )}
 
       {/* Preview calculator */}
@@ -848,6 +894,14 @@ export default function RidePricingPage() {
           )}
         </CardContent>
       </Card>
+      <VehicleDetailsDrawer
+        vehicle={detailsFor?._id ? { _id: String(detailsFor._id), name: detailsFor.name, capacityLabel: detailsFor.capacityLabel, seatingCapacity: detailsFor.seatingCapacity } : null}
+        detail={detailsFor?._id ? detailsById.get(String(detailsFor._id)) : undefined}
+        apiBase={API_BASE}
+        accessToken={accessToken}
+        onClose={() => setDetailsFor(null)}
+        onSaved={() => queryClient.invalidateQueries({ queryKey: ["adminRideVehicleDetails"] })}
+      />
     </FleetPage>
   );
 }
