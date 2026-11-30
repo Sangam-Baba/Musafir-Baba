@@ -248,6 +248,8 @@ export default function CreatePackagePage() {
   const [tabsConfig, setTabsConfig] = useState<TabConfigItem[]>([]);
   const accessToken = useAdminAuthStore((state) => state.accessToken) as string;
   const role = useAdminAuthStore((state) => state.role) as string;
+  // Deleting batches is admin / superadmin only (backend rule too)
+  const canDeleteBatch = ["admin", "superadmin"].includes(role);
   const params = useParams();
   const id = params.id as string;
   const queryClient = useQueryClient();
@@ -350,8 +352,8 @@ export default function CreatePackagePage() {
     setEditBatchId(null);
   };
 
-  const handleBatchDuplicate = async (id: string) => {
-    const res = await duplicateBatch(accessToken, id);
+  const handleBatchDuplicate = async (batchId: string) => {
+    const res = await duplicateBatch(accessToken, batchId, id); // attached to this package at once
     form.setValue("batch", [...form.getValues("batch"), res._id]);
     const newBatch = await getBatchByIds(accessToken, [res._id]);
     setBatchDetails((prev) => [...prev, ...newBatch]);
@@ -381,7 +383,12 @@ export default function CreatePackagePage() {
   useEffect(() => {
     if (pkg) {
       const sourceData = pkg.pendingUpdates?.data || pkg;
-      const batchIds = sourceData.batch?.map((b: any) => b._id || b) || [];
+      // Batches always come from the live package: the batch routes attach /
+      // detach them directly, and a pending edit's copy of the list may be out
+      // of date. The package response already holds them in full (populated),
+      // so they show at once without a second request.
+      const liveBatches: any[] = Array.isArray(pkg.batch) ? pkg.batch : [];
+      const batchIds = liveBatches.map((b: any) => b?._id || b).filter(Boolean);
       const reviewsIds = sourceData.reviews?.map((b: any) => b._id || b) || [];
       form.reset({
         ...sourceData,
@@ -403,7 +410,12 @@ export default function CreatePackagePage() {
       // feature, so the admin sees today's real tab list immediately
       // instead of an empty editor.
       setTabsConfig(sourceData.tabsConfig?.length ? sourceData.tabsConfig : DEFAULT_TABS_CONFIG);
-      if (batchIds.length > 0) {
+      const populated = liveBatches.filter((b: any) => b && typeof b === "object" && b.startDate);
+      if (populated.length === batchIds.length) {
+        setBatchDetails(populated as Batch[]);
+      } else if (batchIds.length === 0) {
+        setBatchDetails([]);
+      } else {
         getBatchByIds(accessToken, batchIds)
           .then((data) => {
             // Reorder results to match batchIds order
@@ -634,7 +646,7 @@ export default function CreatePackagePage() {
                 <PackageTabPanel tab="batch">
                 <div className="bg-slate-50/40 p-3 border border-slate-200/80 rounded-lg space-y-3">
                   <FormLabel className="text-[12px] font-medium text-slate-700">Batch & Pricing</FormLabel>
-                  {batchDetails.map((field, index) => (<div key={field._id} className="flex justify-between items-center p-2 bg-gray-50 border rounded-md mb-2"><div className="flex items-center text-left gap-2"><span className="font-medium text-xs">{field?.name || `Batch ${index + 1}`}</span><span className="text-[10px] text-gray-500">{field?.startDate ? `${new Date(field.startDate).toLocaleDateString()} → ${new Date(field.endDate).toLocaleDateString()}` : "No date info"}</span></div><div className="flex gap-2"><Button type="button" variant="outline" size="sm" className="h-7 px-2 text-[10px]" onClick={() => { handleBatchDuplicate(field._id); }}>Duplicate</Button><Button type="button" variant="outline" size="sm" className="h-7 px-2 text-[10px]" onClick={() => handleBatchEdit(field._id)}>Edit</Button><Button type="button" variant="destructive" size="sm" className="h-7 px-2 text-[10px]" onClick={async () => { if (!window.confirm("Are you sure you want to delete this batch?")) return; const res = await deleteBatch(accessToken, field._id); if (res) { form.setValue("batch", form.getValues("batch").filter((id, i) => id !== field._id)); setBatchDetails((prev) => prev.filter((item, i) => item._id !== field._id)); } }}>Delete</Button></div></div>))}
+                  {batchDetails.map((field, index) => (<div key={field._id} className="flex justify-between items-center p-2 bg-gray-50 border rounded-md mb-2"><div className="flex items-center text-left gap-2"><span className="font-medium text-xs">{field?.name || `Batch ${index + 1}`}</span><span className="text-[10px] text-gray-500">{field?.startDate ? `${new Date(field.startDate).toLocaleDateString()} → ${new Date(field.endDate).toLocaleDateString()}` : "No date info"}</span></div><div className="flex gap-2"><Button type="button" variant="outline" size="sm" className="h-7 px-2 text-[10px]" onClick={() => { handleBatchDuplicate(field._id); }}>Duplicate</Button><Button type="button" variant="outline" size="sm" className="h-7 px-2 text-[10px]" onClick={() => handleBatchEdit(field._id)}>Edit</Button>{canDeleteBatch && (<Button type="button" variant="destructive" size="sm" className="h-7 px-2 text-[10px]" onClick={async () => { if (!window.confirm("Are you sure you want to delete this batch?")) return; const res = await deleteBatch(accessToken, field._id); if (res) { form.setValue("batch", form.getValues("batch").filter((id, i) => id !== field._id)); setBatchDetails((prev) => prev.filter((item, i) => item._id !== field._id)); } }}>Delete</Button>)}</div></div>))}
                   <Button type="button" size="sm" className="h-7 text-[11px]" onClick={() => setShowBatchModal(true)}>+ Add New Batch</Button>
                 </div>
                 </PackageTabPanel>
@@ -725,7 +737,7 @@ export default function CreatePackagePage() {
             </AdminSaveBar>
           </form>
         </Form>
-        {showBatchModal && (<div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"><CreateBatchModal onBatchCreated={handleBatchCreated} onClose={() => { setShowBatchModal(false); setEditBatchId(null); }} onBatchUpdated={handleBatchUpdated} existingBatch={editBatchId} packageDuration={form.watch("duration.days") || 0} /></div>)}
+        {showBatchModal && (<div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"><CreateBatchModal onBatchCreated={handleBatchCreated} onClose={() => { setShowBatchModal(false); setEditBatchId(null); }} onBatchUpdated={handleBatchUpdated} existingBatch={editBatchId} packageDuration={form.watch("duration.days") || 0} packageId={id} /></div>)}
         {showReviewsModal && (<div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"><CreateReviewsModal onReviewsCreated={handleReviewsCreated} onClose={() => { setShowReviewsModal(false); setEditReviewsId(null); }} onReviewsUpdated={handleReviewsUpdated} existingReviews={editReviewsId} type="package" /></div>)}
         {mutation.isError && <p className="text-red-500 text-xs mt-2 text-center">Something went wrong!</p>}
         {mutation.isSuccess && <p className="text-green-500 text-xs mt-2 text-center">Package updated successfully!</p>}

@@ -2,7 +2,7 @@ import React from "react";
 import type { PackageHotelCard } from "@/components/custom/PackageHotels";
 import SlugClients from "./SlugClients";
 import { Metadata } from "next";
-import { getPackageByCategorySlug } from "@/app/(user)/holidays/[categorySlug]/page";
+import { apiTimeoutSignal } from "@/lib/apiTimeout";
 import { getBreadcrumbSchema } from "@/lib/schema/breadcrumb.schema";
 import { getCollectionSchema } from "@/lib/schema/collection.schema";
 import { getProductSchema } from "@/lib/schema/product.schema";
@@ -97,6 +97,29 @@ export interface GroupPackageInterface {
   __v: number;
 }
 
+// "Related packages" for this page: the category's packages with only the
+// fields the cards and the collection schema read (?view=related). Same
+// caching, tag and failure handling as getPackageByCategorySlug, which
+// returned every field (~2 MB) and is unchanged for its other callers.
+async function getRelatedPackages(slug: string) {
+  try {
+    const res = await fetch(
+      `${process.env.NEXT_PUBLIC_BASE_URL}/packages/category/${slug}?view=related`,
+      {
+        next: { revalidate: 60, tags: ["packages"] },
+        signal: apiTimeoutSignal(),
+      },
+    );
+    // Callers .map() the result, so a failure must return [] (not null)
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data?.data ?? [];
+  } catch (error) {
+    console.error(`Failed to fetch related packages for category "${slug}":`, error);
+    return [];
+  }
+}
+
 const getSinglePackages = async (
   state: string,
   slug: string,
@@ -187,8 +210,11 @@ async function PackageDetails({
   }>;
 }) {
   const { categorySlug, destination, packageSlug } = await params;
-  const relatedGroupPackages = await getPackageByCategorySlug(categorySlug);
-  const page = await getSinglePackages(destination, packageSlug, categorySlug);
+  // Both at once (they were fetched one after the other)
+  const [relatedGroupPackages, page] = await Promise.all([
+    getRelatedPackages(categorySlug),
+    getSinglePackages(destination, packageSlug, categorySlug),
+  ]);
   if (!page) return notFound();
   const breadcrumbSchema = getBreadcrumbSchema(
     "holidays/" + categorySlug + "/" + destination + "/" + packageSlug,

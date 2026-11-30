@@ -16,6 +16,11 @@ import isAuthenticated from "../middleware/auth.middleware.js";
 import authorizedRoles from "../middleware/roleCheck.middleware.js";
 import { validateSession } from "../middleware/session.middleware.js";
 // import upload from "../middleware/multer.middleware.js";
+// Approving / rejecting staff edits: admins, superadmins, and staff given the
+// "Approve package changes" permission in Settings → Roles (before: any staff
+// with Packages access could call these, though only admins saw the buttons).
+const APPROVE = "holidays-approve";
+
 const pkgRoute = Router();
 
 pkgRoute.get("/best-seller", getBestSeller);
@@ -48,14 +53,14 @@ pkgRoute.patch(
   "/:id/approve",
   isAuthenticated,
   validateSession,
-  authorizedRoles(["admin", "superadmin"], "holidays"),
+  authorizedRoles(["admin", "superadmin"], APPROVE),
   approvePackageUpdates
 );
 pkgRoute.patch(
   "/:id/reject",
   isAuthenticated,
   validateSession,
-  authorizedRoles(["admin", "superadmin"], "holidays"),
+  authorizedRoles(["admin", "superadmin"], APPROVE),
   rejectPackageUpdates
 );
 pkgRoute.get("/", getPackages);

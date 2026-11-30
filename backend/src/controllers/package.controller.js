@@ -62,9 +62,19 @@ const deletePackage = async (req, res) => {
   }
 };
 
+// A package's batch list is kept by the batch routes themselves (create /
+// duplicate attach, delete detaches), so package edits and approvals leave it
+// alone: a form opened before someone else added a batch, or an older pending
+// edit, must not drop that batch. Creating a package still sets it.
+const withoutBatch = (data = {}) => {
+  const { batch, ...rest } = data;
+  return rest;
+};
+
 const editPackage = async (req, res) => {
   try {
     if (req.body.author === "") req.body.author = null;
+    req.body = withoutBatch(req.body);
 
     if (req.user && req.user.role === "staff") {
       const existingPkg = await Package.findById(req.params.id);
@@ -144,7 +154,7 @@ const approvePackageUpdates = async (req, res) => {
 
     let updateData = {};
     if (pkg.pendingUpdates && pkg.pendingUpdates.data) {
-      updateData = { ...pkg.pendingUpdates.data };
+      updateData = withoutBatch(pkg.pendingUpdates.data);
       if (!updateData.author || updateData.author === "") {
         const defaultAuthor = await Author.findOne({ name: /Abhishek Rai/i });
         updateData.author = defaultAuthor ? defaultAuthor._id : null;
@@ -480,15 +490,23 @@ const getPackageByCategorySlug = async (req, res) => {
       ],
     });
 
+    // "Related packages" on a package page (?view=related): only what those
+    // cards and the collection schema read — no author, batches with dates
+    // and prices only (the full list was ~2.4 MB per page view). Without it
+    // (and with minimal=true) the response is unchanged.
+    const isRelated = minimal !== "true" && req.query.view === "related";
+
     if (minimal === "true") {
       query = query.select("_id title slug coverImage duration destination batch mainCategory");
+    } else if (isRelated) {
+      query = query.select("_id title slug coverImage coverImages duration destination batch mainCategory");
     }
 
     query = query
       .populate("destination", "_id name country state city slug")
-      .populate("batch")
-      .populate("author", "name role about avatar socialLinks")
-      .populate("mainCategory", "name slug");
+      .populate(isRelated ? { path: "batch", select: "name startDate endDate quad quadDiscount status" } : "batch");
+    if (!isRelated) query = query.populate("author", "name role about avatar socialLinks");
+    query = query.populate("mainCategory", "name slug");
 
     if (limit) {
       query = query.limit(parseInt(limit, 10));
@@ -503,9 +521,11 @@ const getPackageByCategorySlug = async (req, res) => {
     }
 
     const { Author } = await import("../models/Authors.js");
-    const defaultAuthor = await Author.findOne({ name: /Abhishek Rai/i })
-      .select("name role about avatar socialLinks")
-      .lean();
+    const defaultAuthor = isRelated
+      ? null
+      : await Author.findOne({ name: /Abhishek Rai/i })
+          .select("name role about avatar socialLinks")
+          .lean();
 
     if (defaultAuthor) {
       packages.forEach(pkg => {
