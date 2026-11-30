@@ -34,6 +34,7 @@ import { rentalSlug } from "@/lib/rentalUrl";
 
 const LIST_PATH = "/admin/rental-special-pages";
 const TYPES_PATH = "/admin/rental-special-types";
+const COMBO_PATH = "/admin/rental-special-combo-pages";
 const DEFAULT_FROM = "Delhi";
 
 const pointSchema = z.object({
@@ -44,6 +45,7 @@ const pointSchema = z.object({
 
 const schema = z.object({
   specialType: z.string().min(1, "Please select a special type"),
+  subCategory: z.string().optional(), // "" = none
   slug: z.string().optional(),
   status: z.enum(["active", "inactive"]).default("active"),
   title: z.string().optional(),
@@ -91,6 +93,7 @@ const toPoint = (p?: { address?: string; lat?: number; lng?: number }) => ({
 
 const EMPTY: FormData = {
   specialType: "",
+  subCategory: "",
   slug: "",
   status: "active",
   title: "",
@@ -111,8 +114,18 @@ const EMPTY: FormData = {
 
 // landingFor (a special type id): edit that type's own page, /rental/{type} —
 // type fixed, no permalink; opened from the Special Types screen.
-export const CreateEditRentalSpecialPage = ({ id, landingFor }: { id: string | null; landingFor?: string }) => {
-  const returnPath = landingFor ? TYPES_PATH : LIST_PATH;
+// combo: a category + sub-category page, /rental/{type}/{sub-category} —
+// sub-category required, no permalink; opened from Category + Sub-category Pages.
+export const CreateEditRentalSpecialPage = ({
+  id,
+  landingFor,
+  combo,
+}: {
+  id: string | null;
+  landingFor?: string;
+  combo?: boolean;
+}) => {
+  const returnPath = combo ? COMBO_PATH : landingFor ? TYPES_PATH : LIST_PATH;
   const router = useRouter();
   const accessToken = useAdminAuthStore((state) => state.accessToken) as string;
   const queryClient = useQueryClient();
@@ -123,6 +136,11 @@ export const CreateEditRentalSpecialPage = ({ id, landingFor }: { id: string | n
   const { data: typesRes } = useQuery<{ data: Option[] }>({
     queryKey: ["rental-special-type", "all"],
     queryFn: () => authFetch(accessToken, "/rental-special/types?all=true"),
+  });
+  // Sub-categories are not tied to a special type: the same list for every type
+  const { data: subsRes } = useQuery<{ data: Option[] }>({
+    queryKey: ["rental-special-subcategory", "all"],
+    queryFn: () => authFetch(accessToken, "/rental-special/subcategories?all=true"),
   });
   const { data: authors } = useQuery<Option[]>({ queryKey: ["authors"], queryFn: getAllAuthors });
   const types = typesRes?.data ?? [];
@@ -138,6 +156,7 @@ export const CreateEditRentalSpecialPage = ({ id, landingFor }: { id: string | n
     if (id && pageData) {
       form.reset({
         specialType: String(pageData.specialType ?? ""),
+        subCategory: pageData.subCategory ? String(pageData.subCategory) : "",
         slug: pageData.slug || "",
         status: pageData.status || "active",
         title: pageData.title || "",
@@ -177,9 +196,16 @@ export const CreateEditRentalSpecialPage = ({ id, landingFor }: { id: string | n
   if (isLoading && id) return <Loader size="lg" />;
 
   function onSubmit(values: FormData) {
+    // With a sub-category a permalink is needed: /rental/{type}/{sub} itself is automatic
+    if (!landingFor && !combo && values.subCategory && !rentalSlug(values.slug)) {
+      form.setError("slug", { message: "Please enter a permalink" });
+      toast.error("Please enter a permalink. The page /rental/special-type/sub-category is created automatically.");
+      return;
+    }
     mutation.mutate({
       ...values,
-      slug: landingFor ? "" : rentalSlug(values.slug),
+      slug: landingFor || combo ? "" : rentalSlug(values.slug),
+      subCategory: landingFor ? null : values.subCategory || null,
       // "No author" is sent as null (an empty string can't be stored as an author id)
       author: values.author ? values.author : null,
       keywords:
@@ -193,9 +219,12 @@ export const CreateEditRentalSpecialPage = ({ id, landingFor }: { id: string | n
   const keywordsString = Array.isArray(keywordsValue) ? keywordsValue.join(", ") : keywordsValue;
 
   const selectedType = types.find((t) => t._id === form.watch("specialType"));
-  const permalink = landingFor ? "" : rentalSlug(form.watch("slug"));
-  const previewPath =
-    selectedType ? `/rental/${slugOf(selectedType)}${permalink ? `/${permalink}` : ""}` : null;
+  const subs = subsRes?.data ?? [];
+  const selectedSub = landingFor ? undefined : subs.find((s) => s._id === form.watch("subCategory"));
+  const permalink = landingFor || combo ? "" : rentalSlug(form.watch("slug"));
+  const previewPath = selectedType
+    ? `/rental/${slugOf(selectedType)}${selectedSub?.slug ? `/${selectedSub.slug}` : ""}${permalink ? `/${permalink}` : ""}`
+    : null;
 
   const pointField = (name: "searchFrom" | "searchTo", label: string, placeholder: string, hint: string) => (
     <FormField
@@ -225,7 +254,17 @@ export const CreateEditRentalSpecialPage = ({ id, landingFor }: { id: string | n
     <FleetPage className="gap-4">
       <RentalPageHeader
         icon={Sparkles}
-        title={landingFor ? `${selectedType?.name ?? "Special type"} — page content` : id ? "Edit Special Page" : "Create Special Page"}
+        title={
+          combo
+            ? id
+              ? "Edit Category + Sub-category Page"
+              : "Create Category + Sub-category Page"
+            : landingFor
+              ? `${selectedType?.name ?? "Special type"} — page content`
+              : id
+                ? "Edit Special Page"
+                : "Create Special Page"
+        }
         description={
           previewPath ? (
             <>
@@ -256,7 +295,7 @@ export const CreateEditRentalSpecialPage = ({ id, landingFor }: { id: string | n
                       <FormItem>
                         <FormLabel className={rLabel}>Special type *</FormLabel>
                         <FormControl>
-                          <select {...field} disabled={!!landingFor} className={dInput}>
+                          <select {...field} disabled={!!landingFor || combo} className={dInput}>
                             <option value="" disabled>Select special type</option>
                             {types.map((t) => (
                               <option key={t._id} value={t._id}>
@@ -286,8 +325,39 @@ export const CreateEditRentalSpecialPage = ({ id, landingFor }: { id: string | n
                     )}
                   />
                 </div>
+                {!landingFor && (
+                  <FormField
+                    control={form.control}
+                    name="subCategory"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className={rLabel}>{combo ? "Sub-category *" : "Sub-category (optional)"}</FormLabel>
+                        <FormControl>
+                          <select {...field} value={field.value || ""} disabled={combo} className={dInput}>
+                            <option value="" disabled={combo}>
+                              {combo
+                                ? "Select sub-category"
+                                : `None — /rental/${selectedType ? slugOf(selectedType) : "special-type"}/permalink`}
+                            </option>
+                            {subs.map((s) => (
+                              <option key={s._id} value={s._id}>
+                                {s.name}{s.status === "inactive" ? " (inactive)" : ""}
+                              </option>
+                            ))}
+                          </select>
+                        </FormControl>
+                        <p className="text-[11px] text-slate-400">
+                          {combo
+                            ? "Created automatically with the first page below it; its special type and sub-category can't be changed."
+                            : "Adds a part to the URL: /rental/special-type/sub-category/permalink. The page /rental/special-type/sub-category is created automatically (edit it under Category + Sub-category Pages)."}
+                        </p>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
                 <div className="grid gap-4 md:grid-cols-2">
-                  {!landingFor && (
+                  {!landingFor && !combo && (
                   <FormField
                     control={form.control}
                     name="slug"
@@ -298,7 +368,9 @@ export const CreateEditRentalSpecialPage = ({ id, landingFor }: { id: string | n
                           <input placeholder="e.g. delhi-to-agra" {...field} className={dInput} />
                         </FormControl>
                         <p className="text-[11px] text-slate-400">
-                          Leave empty for the landing page /rental/special-type.
+                          {selectedSub
+                            ? "Required with a sub-category."
+                            : "Leave empty for the landing page /rental/special-type."}
                         </p>
                         <FormMessage />
                       </FormItem>
@@ -314,7 +386,11 @@ export const CreateEditRentalSpecialPage = ({ id, landingFor }: { id: string | n
                         <FormControl>
                           <input
                             placeholder={
-                              selectedType ? `Automatic: ${selectedType.name}` : "e.g. Wedding Car Rental"
+                              selectedSub && !permalink
+                                ? `Automatic: ${selectedSub.name}`
+                                : selectedType
+                                  ? `Automatic: ${selectedType.name}`
+                                  : "e.g. Wedding Car Rental"
                             }
                             {...field}
                             className={dInput}

@@ -11,6 +11,11 @@ import {
   updateSpecialPage,
   deleteSpecialPage,
   lookupSpecialPage,
+  getAllSubCategories,
+  getSubCategoryById,
+  createSubCategory,
+  updateSubCategory,
+  deleteSubCategory,
 } from "../controllers/rentalSpecial.controller.js";
 import isAuthenticated from "../middleware/auth.middleware.js";
 import authorizedRoles from "../middleware/roleCheck.middleware.js";
@@ -37,6 +42,13 @@ rentalSpecialRoutes.get("/types/:id", ...typeAdmin, getSpecialTypeById);
 rentalSpecialRoutes.post("/types", ...typeAdmin, createSpecialType);
 rentalSpecialRoutes.patch("/types/:id", ...typeAdmin, updateSpecialType);
 rentalSpecialRoutes.delete("/types/:id", ...typeAdmin, deleteSpecialType);
+
+// Sub-categories: same access as special types
+rentalSpecialRoutes.get("/subcategories", ...typeAdmin, getAllSubCategories);
+rentalSpecialRoutes.get("/subcategories/:id", ...typeAdmin, getSubCategoryById);
+rentalSpecialRoutes.post("/subcategories", ...typeAdmin, createSubCategory);
+rentalSpecialRoutes.patch("/subcategories/:id", ...typeAdmin, updateSubCategory);
+rentalSpecialRoutes.delete("/subcategories/:id", ...typeAdmin, deleteSubCategory);
 
 rentalSpecialRoutes.get("/pages", ...pageAdmin, getAllSpecialPages);
 rentalSpecialRoutes.get("/pages/:id", ...pageAdmin, getSpecialPageById);

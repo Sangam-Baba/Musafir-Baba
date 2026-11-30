@@ -17,7 +17,12 @@ export default async function SpecialRentalPage({ page }: { page: SpecialRentalP
   const initialQuote = getSpecialDefaultQuote(page);
 
   // Detail pages link the special type crumb to its landing page, if any
-  const landing = page.slug ? await getSpecialRentalPage(page.specialType.slug) : null;
+  // (and, under a sub-category, the sub-category crumb to its own landing page)
+  const sub = page.subCategory;
+  const [landing, subLanding] = await Promise.all([
+    page.slug || sub ? getSpecialRentalPage(page.specialType.slug) : null,
+    sub && page.slug ? getSpecialRentalPage(page.specialType.slug, sub.slug) : null,
+  ]);
 
   return (
     <main>
@@ -30,6 +35,7 @@ export default async function SpecialRentalPage({ page }: { page: SpecialRentalP
         page={page}
         initialQuote={initialQuote}
         typeHref={landing ? specialRentalPath(landing) : undefined}
+        subHref={subLanding ? specialRentalPath(subLanding) : undefined}
       />
       <PageFaqs faqs={page.faqs} />
     </main>

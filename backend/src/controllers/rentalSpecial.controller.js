@@ -2,6 +2,8 @@ import mongoose from "mongoose";
 import slugify from "slugify";
 import { RentalSpecialType } from "../models/RentalSpecialType.js";
 import { RentalSpecialPage } from "../models/RentalSpecialPage.js";
+import { RentalSpecialSubCategory } from "../models/RentalSpecialSubCategory.js";
+import { Vehicle } from "../models/Vehicle.js";
 import { VehicleType } from "../models/VehicleType.js";
 import { VehiclePickUpDestination } from "../models/VehiclePickUpDestination.js";
 
@@ -103,6 +105,91 @@ export const deleteSpecialType = async (req, res) => {
   }
 };
 
+/* -------------------------------------------------------- sub-categories */
+
+// /rental/{special-type}/{sub-category}[/{slug}]. Sub-categories are not tied
+// to a special type: one list, usable under every type. So a sub-category's
+// slug must not equal the permalink of any page without a sub-category (in
+// any type), or /rental/{special-type}/{x} could mean two things.
+const SUB_TAKEN = "A sub-category with this name already exists.";
+
+const subCategoryFields = async (body = {}, res, id = null) => {
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  if (!name) return fail(res, 400, "Please enter a name");
+  const slug = toSlug(name);
+  if (!slug) return fail(res, 400, "Please enter a name with letters or numbers");
+  if (await RentalSpecialSubCategory.exists({ _id: { $ne: id }, slug })) {
+    return fail(res, 409, SUB_TAKEN);
+  }
+  if (await RentalSpecialPage.exists({ subCategory: null, slug })) {
+    return fail(res, 409, "A special page already uses this name as its permalink. Please choose another name.");
+  }
+  const status = body.status === "inactive" ? "inactive" : "active";
+  return { name, slug, status };
+};
+
+export const getAllSubCategories = async (req, res) => {
+  try {
+    const query = req.query.all ? {} : { status: "active" };
+    const data = await RentalSpecialSubCategory.find(query).sort({ createdAt: -1 }).lean();
+    res.status(200).json({ success: true, data });
+  } catch {
+    serverError(res);
+  }
+};
+
+export const getSubCategoryById = async (req, res) => {
+  try {
+    if (!isId(req.params.id)) return fail(res, 404, "Sub-category not found");
+    const data = await RentalSpecialSubCategory.findById(req.params.id).lean();
+    if (!data) return fail(res, 404, "Sub-category not found");
+    res.status(200).json({ success: true, data });
+  } catch {
+    serverError(res);
+  }
+};
+
+export const createSubCategory = async (req, res) => {
+  try {
+    const fields = await subCategoryFields(req.body, res);
+    if (res.headersSent) return;
+    const data = await RentalSpecialSubCategory.create(fields);
+    res.status(201).json({ success: true, message: "Sub-category created", data });
+  } catch (error) {
+    if (error?.code === 11000) return fail(res, 409, SUB_TAKEN);
+    serverError(res);
+  }
+};
+
+export const updateSubCategory = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!isId(id)) return fail(res, 404, "Sub-category not found");
+    if (!(await RentalSpecialSubCategory.exists({ _id: id }))) return fail(res, 404, "Sub-category not found");
+    const fields = await subCategoryFields(req.body, res, id);
+    if (res.headersSent) return;
+    const data = await RentalSpecialSubCategory.findByIdAndUpdate(id, fields, { new: true, runValidators: true });
+    res.status(200).json({ success: true, message: "Sub-category updated", data });
+  } catch (error) {
+    if (error?.code === 11000) return fail(res, 409, SUB_TAKEN);
+    serverError(res);
+  }
+};
+
+export const deleteSubCategory = async (req, res) => {
+  try {
+    if (!isId(req.params.id)) return fail(res, 404, "Sub-category not found");
+    if (await RentalSpecialPage.exists({ subCategory: req.params.id })) {
+      return fail(res, 409, "Pages still use this sub-category. Delete or move those pages first.");
+    }
+    const data = await RentalSpecialSubCategory.findByIdAndDelete(req.params.id);
+    if (!data) return fail(res, 404, "Sub-category not found");
+    res.status(200).json({ success: true, message: "Sub-category deleted" });
+  } catch {
+    serverError(res);
+  }
+};
+
 /* ---------------------------------------------------------------- pages */
 
 const PAGE_TAKEN = "A special page with this special type and permalink already exists.";
@@ -124,19 +211,105 @@ const pageFields = (body = {}) => {
   if (body.searchFrom !== undefined) fields.searchFrom = point(body.searchFrom);
   if (body.searchTo !== undefined) fields.searchTo = point(body.searchTo);
   if (body.author !== undefined) fields.author = isId(body.author) ? body.author : null;
+  if (body.subCategory !== undefined) fields.subCategory = isId(body.subCategory) ? body.subCategory : null;
   return fields;
 };
 
-const validatePage = async ({ specialType }) => {
+// key = { specialType, subCategory (id or null), slug }. Pages without a
+// sub-category go through exactly the checks they always had, plus one: their
+// permalink may not equal a sub-category (sub-categories work under every type).
+const validatePage = async ({ specialType, subCategory, slug }) => {
   if (!isId(specialType)) return "Please select a special type";
   if (!(await RentalSpecialType.exists({ _id: specialType }))) return "Special type not found";
+  if (!subCategory) {
+    if (slug && (await RentalSpecialSubCategory.exists({ slug }))) {
+      return "This permalink is a sub-category. For the page /rental/{special-type}/{sub-category}, use Category + Sub-category Pages; otherwise choose another permalink.";
+    }
+    return null;
+  }
+  if (!(await RentalSpecialSubCategory.exists({ _id: subCategory }))) {
+    return "Sub-category not found";
+  }
+  // /rental/{type}/{sub}/{slug} is also the vehicle detail URL shape, and a
+  // published vehicle with this slug would be shown there instead
+  if (slug && (await Vehicle.exists({ slug, status: "published" }))) {
+    return "A vehicle already uses this permalink. Please choose another permalink.";
+  }
   return null;
 };
 
-const populatePage = (query) => query.populate("specialType", "name slug status");
+const populatePage = (query) =>
+  query.populate("specialType", "name slug status").populate("subCategory", "name slug status");
+
+/* ------------------------------------- category + sub-category pages */
+
+// /rental/{type}/{sub} ("combo" page: a sub-category and no permalink) is
+// managed automatically: it exists exactly while at least one page
+// /rental/{type}/{sub}/{permalink} exists. Admins only edit it.
+const isCombo = (page) => Boolean(page?.subCategory) && !page?.slug;
+const COMBO_AUTO = "The page /rental/{special-type}/{sub-category} is created automatically. Edit it under Category + Sub-category Pages.";
+
+// Pages were unique per { specialType, slug }; now per { specialType,
+// subCategory, slug } (that index is built by the model). Drops the old one,
+// once per server process, on this collection only. Any failure is ignored
+// and retried next time; saving then simply reports "already exists".
+let oldIndexGone = null;
+const dropOldPageIndex = () =>
+  (oldIndexGone ??= (async () => {
+    try {
+      const old = (await RentalSpecialPage.collection.indexes()).find(
+        (i) => JSON.stringify(i.key) === JSON.stringify({ specialType: 1, slug: 1 }),
+      );
+      if (old) await RentalSpecialPage.collection.dropIndex(old.name);
+    } catch {
+      oldIndexGone = null;
+    }
+  })());
+
+// Create or remove the combo page of this type + sub-category so it matches
+// whether any page sits below it. Never throws: the admin's own save has
+// already succeeded and must not be reported as failed.
+const syncComboPage = async (specialType, subCategory, template = {}) => {
+  if (!specialType || !subCategory) return;
+  try {
+    const key = { specialType, subCategory };
+    const hasPages = await RentalSpecialPage.exists({ ...key, slug: { $ne: "" } });
+    const combo = await RentalSpecialPage.findOne({ ...key, slug: "" }).select("_id").lean();
+    if (hasPages && !combo) {
+      await dropOldPageIndex();
+      await RentalSpecialPage.create({
+        ...key,
+        slug: "",
+        status: "active",
+        ...(template.searchFrom?.address ? { searchFrom: template.searchFrom } : {}),
+      });
+    } else if (!hasPages && combo) {
+      await RentalSpecialPage.deleteOne({ _id: combo._id });
+    }
+  } catch (error) {
+    if (error?.code !== 11000) console.error("Special combo page sync failed:", error?.message);
+  }
+};
+
+// Pages saved with a sub-category before combo pages were automatic
+let combosBackfilled = null;
+const backfillComboPages = () =>
+  (combosBackfilled ??= (async () => {
+    try {
+      await dropOldPageIndex();
+      const pairs = await RentalSpecialPage.aggregate([
+        { $match: { subCategory: { $ne: null }, slug: { $ne: "" } } },
+        { $group: { _id: { specialType: "$specialType", subCategory: "$subCategory" } } },
+      ]);
+      for (const { _id } of pairs) await syncComboPage(_id.specialType, _id.subCategory);
+    } catch {
+      combosBackfilled = null;
+    }
+  })());
 
 export const getAllSpecialPages = async (req, res) => {
   try {
+    await backfillComboPages();
     const data = await populatePage(RentalSpecialPage.find().sort({ createdAt: -1 })).lean();
     res.status(200).json({ success: true, data });
   } catch {
@@ -159,12 +332,17 @@ export const createSpecialPage = async (req, res) => {
   try {
     const fields = pageFields(req.body);
     fields.slug = fields.slug ?? "";
-    const invalid = await validatePage(fields);
+    fields.subCategory = fields.subCategory ?? null;
+    const key = { specialType: fields.specialType, subCategory: fields.subCategory, slug: fields.slug };
+    if (isCombo(key)) return fail(res, 400, COMBO_AUTO);
+    const invalid = await validatePage(key);
     if (invalid) return fail(res, 400, invalid);
-    if (await RentalSpecialPage.exists({ specialType: fields.specialType, slug: fields.slug })) {
+    if (await RentalSpecialPage.exists(key)) {
       return fail(res, 409, PAGE_TAKEN);
     }
+    if (key.subCategory) await dropOldPageIndex();
     const data = await RentalSpecialPage.create(fields);
+    if (key.subCategory) await syncComboPage(key.specialType, key.subCategory, fields);
     res.status(201).json({ success: true, message: "Special page created", data });
   } catch (error) {
     if (error?.code === 11000) return fail(res, 409, PAGE_TAKEN);
@@ -176,17 +354,37 @@ export const updateSpecialPage = async (req, res) => {
   try {
     const { id } = req.params;
     if (!isId(id)) return fail(res, 404, "Special page not found");
-    const existing = await RentalSpecialPage.findById(id).select("specialType slug").lean();
+    const existing = await RentalSpecialPage.findById(id).select("specialType subCategory slug").lean();
     if (!existing) return fail(res, 404, "Special page not found");
     const fields = pageFields(req.body);
     const key = {
       specialType: fields.specialType ?? existing.specialType,
+      subCategory: fields.subCategory !== undefined ? fields.subCategory : existing.subCategory ?? null,
       slug: fields.slug ?? existing.slug ?? "",
     };
+    // A combo page keeps its type + sub-category and stays without permalink;
+    // other pages can't become one
+    if (isCombo(existing)) {
+      const same =
+        String(key.specialType) === String(existing.specialType) &&
+        String(key.subCategory) === String(existing.subCategory) &&
+        !key.slug;
+      if (!same) return fail(res, 400, "This page's special type and sub-category can't be changed. It is created automatically.");
+    } else if (isCombo(key)) {
+      return fail(res, 400, COMBO_AUTO);
+    }
     const invalid = await validatePage(key);
     if (invalid) return fail(res, 400, invalid);
     if (await RentalSpecialPage.exists({ _id: { $ne: id }, ...key })) return fail(res, 409, PAGE_TAKEN);
+    if (key.subCategory) await dropOldPageIndex();
     const data = await RentalSpecialPage.findByIdAndUpdate(id, fields, { new: true, runValidators: true });
+    if (!isCombo(existing)) {
+      await syncComboPage(key.specialType, key.subCategory, data);
+      const moved =
+        String(existing.specialType) !== String(key.specialType) ||
+        String(existing.subCategory ?? null) !== String(key.subCategory ?? null);
+      if (moved) await syncComboPage(existing.specialType, existing.subCategory);
+    }
     res.status(200).json({ success: true, message: "Special page updated", data });
   } catch (error) {
     if (error?.code === 11000) return fail(res, 409, PAGE_TAKEN);
@@ -197,8 +395,14 @@ export const updateSpecialPage = async (req, res) => {
 export const deleteSpecialPage = async (req, res) => {
   try {
     if (!isId(req.params.id)) return fail(res, 404, "Special page not found");
-    const data = await RentalSpecialPage.findByIdAndDelete(req.params.id);
-    if (!data) return fail(res, 404, "Special page not found");
+    const page = await RentalSpecialPage.findById(req.params.id).select("specialType subCategory slug").lean();
+    if (!page) return fail(res, 404, "Special page not found");
+    if (isCombo(page)) {
+      return fail(res, 400, "This page is removed automatically when no page is left below it.");
+    }
+    await RentalSpecialPage.deleteOne({ _id: page._id });
+    // the last page below /rental/{type}/{sub} takes that page with it
+    if (page.subCategory) await syncComboPage(page.specialType, page.subCategory);
     res.status(200).json({ success: true, message: "Special page deleted" });
   } catch {
     serverError(res);
@@ -227,14 +431,37 @@ export const lookupSpecialPage = async (req, res) => {
     if (typeof type !== "string" || !type) return fail(res, 404, "Special page not found");
     const specialType = await RentalSpecialType.findOne({ slug: toSlug(type), status: "active" }).lean();
     if (!specialType) return fail(res, 404, "Special page not found");
-    const page = await RentalSpecialPage.findOne({
-      specialType: specialType._id,
-      slug: toSlug(slug),
-      status: "active",
-    })
-      .populate("specialType", "name slug")
-      .populate("author", "name role about avatar socialLinks")
-      .lean();
+    const findPage = (subCategory, pageSlug) =>
+      RentalSpecialPage.findOne({
+        specialType: specialType._id,
+        subCategory, // null also matches pages saved before sub-categories existed
+        slug: pageSlug,
+        status: "active",
+      })
+        .populate("specialType", "name slug")
+        .populate("subCategory", "name slug")
+        .populate("author", "name role about avatar socialLinks")
+        .lean();
+    const findSub = (subSlug) =>
+      RentalSpecialSubCategory.findOne({ slug: subSlug, status: "active" })
+        .select("_id")
+        .lean();
+
+    let page = null;
+    const sub = typeof req.query.sub === "string" ? toSlug(req.query.sub) : "";
+    if (sub) {
+      // /rental/{type}/{sub}/{slug}
+      const subCategory = slug ? await findSub(sub) : null;
+      if (subCategory) page = await findPage(subCategory._id, toSlug(slug));
+    } else {
+      // /rental/{type} and /rental/{type}/{slug}: the same page as always
+      page = await findPage(null, toSlug(slug));
+      // else /rental/{type}/{sub}: that sub-category's own landing page
+      if (!page && toSlug(slug)) {
+        const subCategory = await findSub(toSlug(slug));
+        if (subCategory) page = await findPage(subCategory._id, "");
+      }
+    }
     if (!page) return fail(res, 404, "Special page not found");
     res.status(200).json({ success: true, data: await withDefaultAuthor(page) });
   } catch {

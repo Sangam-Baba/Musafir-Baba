@@ -53,12 +53,15 @@ export default function RentalSpecialTypesPage() {
   const rows = data?.data ?? [];
   const router = useRouter();
   // Which types already have their own page content (/rental/{type})
-  const { data: pagesRes } = useQuery<{ data: { slug?: string; specialType?: { _id: string } | null }[] }>({
+  const { data: pagesRes } = useQuery<{
+    data: { slug?: string; specialType?: { _id: string } | null; subCategory?: { _id: string } | null }[];
+  }>({
     queryKey: ["rental-special-page"],
     queryFn: () => authFetch(accessToken, "/rental-special/pages"),
   });
+  // (a sub-category's landing page also has no permalink, so it's excluded)
   const hasContent = new Set(
-    (pagesRes?.data ?? []).filter((p) => !p.slug && p.specialType).map((p) => p.specialType!._id),
+    (pagesRes?.data ?? []).filter((p) => !p.slug && !p.subCategory && p.specialType).map((p) => p.specialType!._id),
   );
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["rental-special-type"] });
 

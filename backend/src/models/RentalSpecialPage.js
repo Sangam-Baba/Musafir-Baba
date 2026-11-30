@@ -21,6 +21,13 @@ const rentalSpecialPageSchema = new mongoose.Schema(
       ref: "RentalSpecialType",
       required: true,
     },
+    // Optional: /rental/{special-type}/{sub-category}[/{slug}]. Pages saved
+    // before sub-categories existed simply don't have it (= none).
+    subCategory: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "RentalSpecialSubCategory",
+      default: null,
+    },
     slug: { type: String, default: "" },
     title: { type: String, trim: true }, // H1
     bannerImage: {
@@ -57,7 +64,10 @@ const rentalSpecialPageSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-rentalSpecialPageSchema.index({ specialType: 1, slug: 1 }, { unique: true });
+// One page per type + sub-category + slug (a missing sub-category counts as
+// none). Replaces the old { specialType, slug } index, which
+// rentalSpecial.controller.js drops by itself (dropOldPageIndex).
+rentalSpecialPageSchema.index({ specialType: 1, subCategory: 1, slug: 1 }, { unique: true });
 
 export const RentalSpecialPage = mongoose.model(
   "RentalSpecialPage",
