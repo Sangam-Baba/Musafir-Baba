@@ -2,6 +2,7 @@ import Hero from "@/components/custom/Hero";
 import PageFaqs from "@/components/common/PageFaqs";
 import {
   getSpecialDefaultQuote,
+  getSpecialDefaultRoundTripQuote,
   getSpecialRentalPage,
   specialRentalHeading,
   specialRentalPath,
@@ -15,6 +16,7 @@ import SpecialRentalBody from "./SpecialRentalBody";
 export default async function SpecialRentalPage({ page }: { page: SpecialRentalPageData }) {
   // Not awaited: streamed to the browser when ready, the page renders at once
   const initialQuote = getSpecialDefaultQuote(page);
+  const initialRoundTripQuote = getSpecialDefaultRoundTripQuote(page);
 
   // Detail pages link the special type crumb to its landing page, if any
   // (and, under a sub-category, the sub-category crumb to its own landing page)
@@ -34,6 +36,7 @@ export default async function SpecialRentalPage({ page }: { page: SpecialRentalP
       <SpecialRentalBody
         page={page}
         initialQuote={initialQuote}
+        initialRoundTripQuote={initialRoundTripQuote}
         typeHref={landing ? specialRentalPath(landing) : undefined}
         subHref={subLanding ? specialRentalPath(subLanding) : undefined}
       />

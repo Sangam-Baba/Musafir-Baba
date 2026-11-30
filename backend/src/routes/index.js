@@ -45,6 +45,7 @@ import vehicleBookingsRoutes from "./vehicleBooking.routes.js";
 import masterDataRoutes from "./masterData.routes.js";
 import rentalCityPageRoutes from "./rentalCityPage.routes.js";
 import rentalSpecialRoutes from "./rentalSpecial.routes.js";
+import rideVehicleDetailsRoutes from "./rideVehicleDetails.routes.js";
 import migrationRoutes from "./migration.routes.js";
 import visaApplicationRoutes from "./visaApplication.routes.js";
 import invoiceRoutes from "./invoice.routes.js";
@@ -154,6 +155,8 @@ router.use("/vehicle-booking", vehicleBookingsRoutes);
 router.use("/master-data", masterDataRoutes);
 router.use("/rental-city-page", rentalCityPageRoutes);
 router.use("/rental-special", rentalSpecialRoutes);
+// Public car details for the website's rental price cards (new, read-only)
+router.use("/ride-vehicle-details", rideVehicleDetailsRoutes);
 router.use("/migration", migrationRoutes);
 router.use("/visa-application", visaApplicationRoutes);
 router.use("/invoice", invoiceRoutes);

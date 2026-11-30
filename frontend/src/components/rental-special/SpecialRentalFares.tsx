@@ -1,10 +1,14 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { RideQuote } from "@/lib/rideApi";
 import { BlogContent } from "@/components/custom/BlogContent";
+import { getRideVehicleDetails, type RideVehicleDetails } from "@/lib/rideVehicleDetails";
+import SpecialRentalVehicleCard from "./SpecialRentalVehicleCard";
 
-// Price table of the special rental pages, from the same fare quote the
-// /mbgo search uses (POST /ride/quote) — shown here instead of navigating.
+// Prices of the special rental pages, from the same fare quote the /mbgo
+// search uses (POST /ride/quote, unchanged) — one card per vehicle, with car
+// details from the separate GET /ride-vehicle-details.
 
 export const rupees = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
@@ -14,14 +18,28 @@ export default function SpecialRentalFares({
   error,
   title,
   intro,
+  companion,
+  companionLoading,
+  onEnquire,
 }: {
   quote: RideQuote | null;
   isSearching: boolean;
   error: string | null;
   title?: string;
   intro?: string; // admin's rich HTML, shown under the heading, above the table
+  companion?: RideQuote | null; // same route, other trip type (one way <-> 1-day round trip)
+  companionLoading?: boolean;
+  onEnquire?: (vehicle?: string) => void;
 }) {
   const offers = [...(quote?.offers ?? [])].sort((a, b) => a.baseFare - b.baseFare);
+  const [vehicleDetails, setVehicleDetails] = useState<Record<string, RideVehicleDetails>>({});
+  useEffect(() => {
+    let active = true;
+    getRideVehicleDetails().then((d) => active && setVehicleDetails(d));
+    return () => {
+      active = false;
+    };
+  }, []);
   const heading = title?.trim() || "Prices for this route";
   const introBlock = intro ? (
     <div className="visa-prose prose prose-base max-w-none text-black leading-relaxed prose-ul:pl-5 prose-ol:pl-5 prose-li:my-0 prose-p:mb-4 mb-4">
@@ -48,6 +66,7 @@ export default function SpecialRentalFares({
   if (!quote) return status("Enter pickup and drop to see prices.");
 
   const roundTrip = quote.tripType === "ROUND_TRIP";
+  const companionByCategory = new Map((companion?.offers ?? []).map((c) => [c.category, c]));
   return (
     <div className={isSearching ? "opacity-60 transition-opacity" : ""}>
       <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
@@ -58,62 +77,22 @@ export default function SpecialRentalFares({
         </p>
       </div>
       {introBlock}
-      {/* Phones: one card per vehicle */}
-      <ul className="space-y-2.5 sm:hidden">
+      {/* One card per vehicle: photos and car details (admin: Ride Pricing →
+          Details), fare and its breakdown */}
+      <ul className="flex flex-col gap-2">
         {offers.map((o) => (
-          <li
+          <SpecialRentalVehicleCard
             key={`${o.category}-${o.vehicleName}`}
-            className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
-          >
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[14.5px] font-semibold text-gray-900">{o.category}</p>
-              <p className="truncate text-[12px] text-gray-500">
-                {o.vehicleName} · {o.seatingCapacity} seats
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-col items-end gap-1.5">
-              <p className="text-[16px] font-bold text-gray-900">{rupees(o.baseFare)}</p>
-              <a href="#enquiry" className="rounded-full bg-orange-50 px-3 py-1 text-[11.5px] font-semibold text-[#FE5300] active:bg-orange-100">
-                Enquire
-              </a>
-            </div>
-          </li>
+            offer={o}
+            trip={{ tripType: quote.tripType, days: quote.days }}
+            other={companionByCategory.get(o.category)}
+            otherTrip={companion ? { tripType: companion.tripType, days: companion.days } : undefined}
+            otherLoading={!!companionLoading}
+            details={vehicleDetails[o.category]}
+            onEnquire={onEnquire}
+          />
         ))}
       </ul>
-
-      {/* Tablet and up: table */}
-      <div className="hidden overflow-hidden rounded-2xl border border-gray-200 sm:block">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-orange-50/70 text-[12px] uppercase tracking-wide text-gray-600">
-            <tr>
-              <th className="px-4 py-3 font-semibold">Vehicle</th>
-              <th className="px-4 py-3 font-semibold">Seats</th>
-              <th className="px-4 py-3 font-semibold text-right">Fare</th>
-              <th className="px-4 py-3" />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {offers.map((o) => (
-              <tr key={`${o.category}-${o.vehicleName}`} className="hover:bg-gray-50/60">
-                <td className="px-4 py-3">
-                  <p className="font-semibold text-gray-900">{o.vehicleName}</p>
-                  <p className="text-[12px] text-gray-500">{o.category}</p>
-                </td>
-                <td className="px-4 py-3 text-gray-700">{o.seatingCapacity}</td>
-                <td className="px-4 py-3 text-right font-bold text-gray-900">{rupees(o.baseFare)}</td>
-                <td className="px-4 py-3 text-right">
-                  <a
-                    href="#enquiry"
-                    className="inline-block rounded-lg border border-[#FE5300] px-3 py-1.5 text-[12px] font-semibold text-[#FE5300] hover:bg-[#FE5300] hover:text-white transition-colors"
-                  >
-                    Enquire
-                  </a>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
       {quote.payableOnTripNote && <p className="mt-2 text-[12px] text-gray-500">{quote.payableOnTripNote}</p>}
     </div>
   );
