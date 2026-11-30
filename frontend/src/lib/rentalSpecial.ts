@@ -28,9 +28,12 @@ export interface SpecialRentalPageData {
   bannerImage?: { url?: string; alt?: string };
   content?: string;
   overviewHeading?: string;
+  hideOverviewHeading?: boolean;
   overview?: string;
   pricesTitle?: string;
   pricesContent?: string;
+  relatedHeading?: string;
+  related?: { title: string; href: string }[]; // "Related pages" links, resolved by the backend
   searchFrom?: SpecialSearchPoint;
   searchTo?: SpecialSearchPoint;
   metaTitle?: string;

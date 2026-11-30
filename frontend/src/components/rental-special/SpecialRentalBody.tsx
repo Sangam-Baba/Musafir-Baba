@@ -2,14 +2,16 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { Tag } from "lucide-react";
 import { BlogContent } from "@/components/custom/BlogContent";
 import QueryForm from "@/components/custom/QueryForm";
 import { getRideQuote, type RideQuote } from "@/lib/rideApi";
 import { DEFAULT_FROM, DEFAULT_RIDE_TIME, type SpecialRentalPageData } from "@/lib/rentalSpecial";
-import SpecialRentalSearch, { todayStr, type SpecialSearch } from "./SpecialRentalSearch";
+import SpecialRentalSearch, { todayStr, type LowestFare, type SpecialSearch } from "./SpecialRentalSearch";
 import SpecialRentalFares, { rupees } from "./SpecialRentalFares";
 import SpecialRentalAuthor from "./SpecialRentalAuthor";
 import SpecialRentalBreadcrumb from "./SpecialRentalBreadcrumb";
+import SpecialRentalRelated from "./SpecialRentalRelated";
 
 // Interactive part of a special rental page: the search (prices for the
 // admin's start point + where to come from the server's cached quote, else
@@ -41,21 +43,37 @@ function validate(s: SpecialSearch): string | null {
   return null;
 }
 
+// Same lowest fare as MinPrice, for the badge in the search box header
+function lowestFare(quote: RideQuote | null): LowestFare {
+  if (!quote?.offers?.length) return null;
+  const min = Math.min(...quote.offers.map((o) => o.baseFare));
+  if (!Number.isFinite(min)) return null;
+  return { amount: rupees(min), note: quote.tripType === "ROUND_TRIP" ? "round trip" : "one way" };
+}
+
 function MinPrice({ quote, isSearching }: { quote: RideQuote | null; isSearching: boolean }) {
   const min = quote?.offers?.length ? Math.min(...quote.offers.map((o) => o.baseFare)) : null;
   return (
-    <div className="rounded-2xl border-2 border-[#FE5300] bg-white p-5 shadow-lg">
-      <p className="text-[12px] font-semibold uppercase tracking-wide text-gray-500">Starting from</p>
-      {min !== null ? (
-        <>
-          <p className="mt-1 text-3xl font-bold text-[#FE5300]">{rupees(min)}</p>
-          <p className="mt-1 text-[12px] text-gray-500">
-            {quote?.tripType === "ROUND_TRIP" ? "Round trip" : "One way"} · {Math.round(quote?.distanceKm ?? 0)} km
-          </p>
-        </>
-      ) : (
-        <p className="mt-1 text-sm text-gray-500">{isSearching ? "Checking prices…" : "Search a route to see prices"}</p>
-      )}
+    <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-50 via-white to-amber-50 px-4 py-3 ring-1 ring-orange-200/70 shadow-[0_10px_30px_-14px_rgba(254,83,0,0.35)]">
+      <span className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-[#FE5300]/10" />
+      <div className="relative flex items-center gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FE5300] text-white shadow-[0_6px_14px_-4px_rgba(254,83,0,0.6)]">
+          <Tag className="h-[18px] w-[18px]" />
+        </span>
+        <div className="min-w-0 leading-tight">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Starting from</p>
+          {min !== null ? (
+            <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
+              <span className="text-xl font-extrabold text-[#FE5300]">{rupees(min)}</span>
+              <span className="text-[11px] font-medium text-gray-500">
+                {quote?.tripType === "ROUND_TRIP" ? "Round trip" : "One way"} · {Math.round(quote?.distanceKm ?? 0)} km
+              </span>
+            </p>
+          ) : (
+            <p className="mt-0.5 text-[13px] text-gray-500">{isSearching ? "Checking prices…" : "Search a route to see prices"}</p>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -189,7 +207,7 @@ export default function SpecialRentalBody({
   return (
     <>
       <div className="relative z-20 -mt-10 md:-mt-16 px-3 sm:px-4 md:px-8">
-        <SpecialRentalSearch initial={initial} isSearching={isSearching} onSearch={(s) => run(s, true)} />
+        <SpecialRentalSearch initial={initial} isSearching={isSearching} onSearch={(s) => run(s, true)} lowest={lowestFare(quote)} />
       </div>
 
       <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8">
@@ -211,9 +229,11 @@ export default function SpecialRentalBody({
           <div className="w-full md:w-[68%] lg:w-[72%] min-w-0">
             {page.overview && (
               <section className="mb-10">
-                <h2 className="text-lg md:text-xl font-bold text-gray-900 mb-3">
-                  {page.overviewHeading?.trim() || "Overview"}
-                </h2>
+                {!page.hideOverviewHeading && (
+                  <h2 className="text-2xl font-bold leading-8 text-[#414c5a] mb-3">
+                    {page.overviewHeading?.trim() || "Overview"}
+                  </h2>
+                )}
                 <div className="visa-prose prose prose-base max-w-none text-black leading-relaxed prose-ul:pl-5 prose-ol:pl-5 prose-li:my-0 prose-p:mb-4">
                   <BlogContent html={page.overview} />
                 </div>
@@ -236,6 +256,7 @@ export default function SpecialRentalBody({
                 <BlogContent html={page.content} />
               </section>
             )}
+            <SpecialRentalRelated heading={page.relatedHeading} links={page.related} />
             <SpecialRentalAuthor author={page.author} updatedAt={page.updatedAt} />
           </div>
 

@@ -24,6 +24,7 @@ import {
   rSecondaryBtn,
 } from "@/components/admin/rental/RentalAdminUI";
 import LocationAutocompleteInput from "@/components/mbgo/LocationAutocompleteInput";
+import { RelatedPagesPicker, type RelatedOptions } from "@/components/admin/rental/RelatedPagesPicker";
 import { getAllAuthors } from "@/app/admin/webpage/new/page";
 import { useRouter } from "next/navigation";
 import { rentalSlug } from "@/lib/rentalUrl";
@@ -55,9 +56,12 @@ const schema = z.object({
   bannerImage: z.object({ url: z.string().url("Invalid image URL"), alt: z.string().optional() }).optional().nullable(),
   content: z.string().optional(),
   overviewHeading: z.string().optional(),
+  hideOverviewHeading: z.boolean().optional(),
   overview: z.string().optional(),
   pricesTitle: z.string().optional(),
   pricesContent: z.string().optional(),
+  relatedHeading: z.string().optional(),
+  relatedPages: z.array(z.object({ kind: z.enum(["vehicle", "special"]), ref: z.string() })).optional(),
   metaTitle: z.string().optional(),
   metaDescription: z.string().optional(),
   keywords: z.any().optional(), // array, or comma-separated string while typing
@@ -103,9 +107,12 @@ const EMPTY: FormData = {
   bannerImage: null,
   content: "",
   overviewHeading: "Overview",
+  hideOverviewHeading: false,
   overview: "",
   pricesTitle: "",
   pricesContent: "",
+  relatedHeading: "Related pages",
+  relatedPages: [],
   metaTitle: "",
   metaDescription: "",
   keywords: [],
@@ -144,6 +151,12 @@ export const CreateEditRentalSpecialPage = ({
   });
   const { data: authors } = useQuery<Option[]>({ queryKey: ["authors"], queryFn: getAllAuthors });
   const types = typesRes?.data ?? [];
+  // Pages that can be picked as related pages (only needed on pages with a permalink)
+  const { data: linkRes, isLoading: linksLoading } = useQuery<{ data: RelatedOptions }>({
+    queryKey: ["rental-special-link-options"],
+    queryFn: () => authFetch(accessToken, "/rental-special/link-options"),
+    enabled: !landingFor && !combo,
+  });
 
   const { data, isLoading } = useQuery({
     queryKey: ["rental-special-page", id],
@@ -166,9 +179,12 @@ export const CreateEditRentalSpecialPage = ({
         bannerImage: pageData.bannerImage?.url ? pageData.bannerImage : null,
         content: pageData.content || "",
         overviewHeading: pageData.overviewHeading || "Overview",
+        hideOverviewHeading: pageData.hideOverviewHeading === true,
         overview: pageData.overview || "",
         pricesTitle: pageData.pricesTitle || "",
         pricesContent: pageData.pricesContent || "",
+        relatedHeading: pageData.relatedHeading || "Related pages",
+        relatedPages: (pageData.relatedPages || []).map((r: { kind: "vehicle" | "special"; ref: unknown }) => ({ kind: r.kind, ref: String(r.ref) })),
         metaTitle: pageData.metaTitle || "",
         metaDescription: pageData.metaDescription || "",
         keywords: pageData.keywords || [],
@@ -445,6 +461,24 @@ export const CreateEditRentalSpecialPage = ({
                 />
                 <FormField
                   control={form.control}
+                  name="hideOverviewHeading"
+                  render={({ field }) => (
+                    <FormItem>
+                      <label className="flex w-fit cursor-pointer items-center gap-2 text-[13px] text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={!!field.value}
+                          onChange={(e) => field.onChange(e.target.checked)}
+                          className="h-4 w-4 accent-[#FE5300]"
+                        />
+                        Hide the overview heading on the website
+                      </label>
+                      <p className="text-[11px] text-slate-400">The overview content still shows, just without its heading.</p>
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
                   name="overview"
                   render={({ field }) => (
                     <FormItem>
@@ -503,6 +537,47 @@ export const CreateEditRentalSpecialPage = ({
                     </FormItem>
                   )}
                 />
+                <FormField
+                  control={form.control}
+                  name="relatedHeading"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className={rLabel}>Related pages heading</FormLabel>
+                      <FormControl>
+                        <input placeholder="Related pages" {...field} className={dInput} />
+                      </FormControl>
+                      <p className="text-[11px] text-slate-400">Leave empty to show &ldquo;Related pages&rdquo;.</p>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                {permalink ? (
+                  <FormField
+                    control={form.control}
+                    name="relatedPages"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className={rLabel}>Related pages</FormLabel>
+                        <p className="text-[11px] text-slate-400">
+                          Pick the rental and special pages to link at the bottom of this page, in this order. Leave empty to hide the section.
+                        </p>
+                        <RelatedPagesPicker
+                          value={field.value ?? []}
+                          onChange={field.onChange}
+                          options={linkRes?.data}
+                          loading={linksLoading}
+                          excludeId={id}
+                        />
+                      </FormItem>
+                    )}
+                  />
+                ) : (
+                  <p className="rounded-lg bg-slate-50 px-3 py-2 text-[12px] text-slate-500">
+                    {landingFor || combo
+                      ? "Related pages are listed automatically on this page: every live page below it."
+                      : "Without a permalink this is the special type's own page, where related pages are listed automatically. Add a permalink to pick them by hand."}
+                  </p>
+                )}
               </CityTypeTabPanel>
             </TabsContent>
 

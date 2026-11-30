@@ -16,6 +16,7 @@ import {
   createSubCategory,
   updateSubCategory,
   deleteSubCategory,
+  getRelatedPageOptions,
 } from "../controllers/rentalSpecial.controller.js";
 import isAuthenticated from "../middleware/auth.middleware.js";
 import authorizedRoles from "../middleware/roleCheck.middleware.js";
@@ -50,6 +51,8 @@ rentalSpecialRoutes.post("/subcategories", ...typeAdmin, createSubCategory);
 rentalSpecialRoutes.patch("/subcategories/:id", ...typeAdmin, updateSubCategory);
 rentalSpecialRoutes.delete("/subcategories/:id", ...typeAdmin, deleteSubCategory);
 
+// The pages that can be picked as "Related pages" (same access as special pages)
+rentalSpecialRoutes.get("/link-options", ...pageAdmin, getRelatedPageOptions);
 rentalSpecialRoutes.get("/pages", ...pageAdmin, getAllSpecialPages);
 rentalSpecialRoutes.get("/pages/:id", ...pageAdmin, getSpecialPageById);
 rentalSpecialRoutes.post("/pages", ...pageAdmin, createSpecialPage);
