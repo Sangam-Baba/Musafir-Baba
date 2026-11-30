@@ -119,8 +119,6 @@ export async function generateMetadata({ params }: { params: Promise<{ location:
 
 async function page({ params }: { params: Promise<{ location: string, vehicleType: string, slug: string }> }) {
   const { location, vehicleType, slug } = await params;
-  const relatedVehicles = await getRelatedVehicles(slug, location);
-
   const vehicle = await getVehicleBySlug(slug, location);
 
   if (!vehicle) {
@@ -136,6 +134,10 @@ async function page({ params }: { params: Promise<{ location: string, vehicleTyp
   if (location !== rentalLocationSlug(vehicle) || vehicleType !== rentalTypeSlug(vehicle)) {
     permanentRedirect(rentalVehiclePath(vehicle));
   }
+
+  // Only for real vehicle pages: a special page's slug has no related vehicles
+  // (the backend answers 404, which used to log a console error)
+  const relatedVehicles = await getRelatedVehicles(slug, location);
 
   return (
     <RentalPageClient vehicle={vehicle} relatedVehicles={relatedVehicles} />

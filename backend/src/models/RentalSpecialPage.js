@@ -37,9 +37,21 @@ const rentalSpecialPageSchema = new mongoose.Schema(
     content: String, // rich HTML
     // Optional extras (older pages simply don't have them):
     overviewHeading: { type: String, trim: true }, // empty -> "Overview"
+    hideOverviewHeading: { type: Boolean, default: false }, // true -> overview shown without its heading
     overview: String, // rich HTML, shown above the price table
     pricesTitle: { type: String, trim: true }, // empty -> "Prices for this route"
     pricesContent: String, // rich HTML, shown under the price heading, above the table
+    // "Related pages" section (bottom of the page). Heading empty -> "Related pages".
+    // relatedPages: picked by hand, only used on pages with a permalink; the
+    // type / sub-category landing pages list the pages below them automatically.
+    relatedHeading: { type: String, trim: true },
+    relatedPages: [
+      {
+        kind: { type: String, enum: ["vehicle", "special"], required: true },
+        ref: { type: mongoose.Schema.Types.ObjectId, required: true },
+        _id: false,
+      },
+    ],
     searchFrom: { type: searchPointSchema, default: () => ({ address: "Delhi" }) },
     searchTo: { type: searchPointSchema, default: () => ({}) },
     metaTitle: String,

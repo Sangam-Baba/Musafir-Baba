@@ -201,12 +201,25 @@ const point = (p) => {
   return out;
 };
 
+// Hand-picked related pages: { kind, ref } only, valid ids, no repeats, max 30
+const relatedPageRefs = (list) => {
+  const seen = new Set();
+  return (Array.isArray(list) ? list : [])
+    .filter((r) => (r?.kind === "vehicle" || r?.kind === "special") && isId(r?.ref))
+    .map((r) => ({ kind: r.kind, ref: String(r.ref) }))
+    .filter((r) => !seen.has(`${r.kind}:${r.ref}`) && seen.add(`${r.kind}:${r.ref}`))
+    .slice(0, 30);
+};
+
 // Only the fields admins edit -- never _id/timestamps from the client
 const pageFields = (body = {}) => {
   const fields = {};
   for (const key of ["specialType", "title", "bannerImage", "content", "overviewHeading", "overview", "pricesTitle", "pricesContent", "metaTitle", "metaDescription", "keywords", "faqs", "status"]) {
     if (body[key] !== undefined) fields[key] = body[key];
   }
+  if (body.hideOverviewHeading !== undefined) fields.hideOverviewHeading = body.hideOverviewHeading === true;
+  if (body.relatedHeading !== undefined) fields.relatedHeading = typeof body.relatedHeading === "string" ? body.relatedHeading.trim().slice(0, 200) : "";
+  if (body.relatedPages !== undefined) fields.relatedPages = relatedPageRefs(body.relatedPages);
   if (body.slug !== undefined) fields.slug = toSlug(body.slug);
   if (body.searchFrom !== undefined) fields.searchFrom = point(body.searchFrom);
   if (body.searchTo !== undefined) fields.searchTo = point(body.searchTo);
@@ -409,6 +422,114 @@ export const deleteSpecialPage = async (req, res) => {
   }
 };
 
+/* -------------------------------------------------------- related pages */
+
+// Public URLs, same rules as the website (frontend/src/lib/rentalUrl.ts,
+// rentalSpecial.ts specialRentalPath)
+const vehiclePath = (v) =>
+  `/rental/${toSlug(v.location?.slug) || toSlug(v.location?.name) || "any"}/${toSlug(v.vehicleType) || "other"}/${v.slug}`;
+const specialPath = (p) =>
+  `/rental/${p.specialType.slug}${p.subCategory ? `/${p.subCategory.slug}` : ""}${p.slug ? `/${p.slug}` : ""}`;
+const humanize = (slug = "") => slug.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+const specialTitle = (p) =>
+  p.title || (p.slug ? humanize(p.slug) : p.subCategory ? p.subCategory.name : p.specialType.name);
+// One "Related pages" card: title, link, picture, small label and date
+const vehicleLink = (v) => ({
+  title: v.title || v.vehicleName || v.slug,
+  href: vehiclePath(v),
+  image: v.gallery?.find((g) => g?.url)?.url || "",
+  label: v.location?.name ? `Rental · ${v.location.name}` : "Rental",
+  date: v.updatedAt || null,
+});
+const specialLink = (p) => ({
+  title: specialTitle(p),
+  href: specialPath(p),
+  image: p.bannerImage?.url || "",
+  label: p.subCategory ? `${p.specialType.name} · ${p.subCategory.name}` : p.specialType.name,
+  date: p.updatedAt || null,
+});
+
+// Live (public) special pages matching `filter`: active page, active type and
+// (when it has one) active sub-category
+const liveSpecialPages = async (filter) => {
+  const pages = await RentalSpecialPage.find({ ...filter, status: "active" })
+    .select("specialType subCategory slug title bannerImage updatedAt")
+    .populate("specialType", "name slug status")
+    .populate("subCategory", "name slug status")
+    .sort({ createdAt: 1 })
+    .lean();
+  return pages.filter(
+    (p) => p.specialType?.status === "active" && (!p.subCategory || p.subCategory.status === "active") && (p.slug || p.subCategory),
+  );
+};
+
+// GET /rental-special/link-options  (admin: the pages that can be picked as
+// related pages) -> { vehicles: [{_id,title,path}], pages: [{_id,title,path}] }
+export const getRelatedPageOptions = async (req, res) => {
+  try {
+    const [vehicles, pages] = await Promise.all([
+      Vehicle.find({ status: "published" })
+        .select("title vehicleName slug vehicleType location")
+        .populate("location", "name slug")
+        .sort({ createdAt: -1 })
+        .lean(),
+      liveSpecialPages({}),
+    ]);
+    res.status(200).json({
+      success: true,
+      data: {
+        vehicles: vehicles.filter((v) => v.slug).map((v) => ({ _id: v._id, title: v.title || v.vehicleName || v.slug, path: vehiclePath(v) })),
+        pages: pages.map((p) => ({ _id: p._id, title: specialTitle(p), path: specialPath(p) })),
+      },
+    });
+  } catch {
+    serverError(res);
+  }
+};
+
+// The "Related pages" links of a page, as [{ title, href, image, label, date }]:
+//  - page with a permalink: the admin's picks, in their order (only live ones)
+//  - /rental/{type}: the pages directly below it (/{type}/{slug}, /{type}/{sub})
+//  - /rental/{type}/{sub}: the pages below it (/{type}/{sub}/{slug})
+// Never throws: any failure simply gives no links.
+const relatedLinks = async (page) => {
+  try {
+    if (page.slug) {
+      const refs = page.relatedPages || [];
+      if (!refs.length) return [];
+      const ids = (kind) => refs.filter((r) => r.kind === kind).map((r) => r.ref);
+      const [vehicles, pages] = await Promise.all([
+        ids("vehicle").length
+          ? Vehicle.find({ _id: { $in: ids("vehicle") }, status: "published" })
+              .select("title vehicleName slug vehicleType location gallery updatedAt")
+              .populate("location", "name slug")
+              .lean()
+          : [],
+        ids("special").length ? liveSpecialPages({ _id: { $in: ids("special") } }) : [],
+      ]);
+      const byKey = new Map([
+        ...vehicles.filter((v) => v.slug).map((v) => [`vehicle:${v._id}`, vehicleLink(v)]),
+        ...pages.map((p) => [`special:${p._id}`, specialLink(p)]),
+      ]);
+      const own = specialPath(page);
+      return refs.map((r) => byKey.get(`${r.kind}:${r.ref}`)).filter((l) => l && l.href !== own);
+    }
+    const typeId = page.specialType._id;
+    const below = page.subCategory
+      ? await liveSpecialPages({ specialType: typeId, subCategory: page.subCategory._id, slug: { $ne: "" } })
+      : await liveSpecialPages({
+          specialType: typeId,
+          $or: [
+            { subCategory: null, slug: { $ne: "" } },
+            { subCategory: { $ne: null }, slug: "" },
+          ],
+        });
+    return below.slice(0, 100).map(specialLink);
+  } catch {
+    return [];
+  }
+};
+
 /* --------------------------------------------------------------- public */
 
 // Same default author as vehicle pages when none is picked
@@ -463,7 +584,9 @@ export const lookupSpecialPage = async (req, res) => {
       }
     }
     if (!page) return fail(res, 404, "Special page not found");
-    res.status(200).json({ success: true, data: await withDefaultAuthor(page) });
+    const [withAuthor, related] = await Promise.all([withDefaultAuthor(page), relatedLinks(page)]);
+    const { relatedPages, ...data } = withAuthor; // the raw picks stay internal
+    res.status(200).json({ success: true, data: { ...data, related } });
   } catch {
     serverError(res);
   }

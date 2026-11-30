@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowUpDown, CalendarDays, Clock3, MapPin, Navigation, Search, Undo2 } from "lucide-react";
+import { ArrowUpDown, CalendarDays, Clock3, MapPin, Navigation, Search, Tag, Undo2 } from "lucide-react";
 import LocationAutocompleteInput from "@/components/mbgo/LocationAutocompleteInput";
 import type { SpecialSearchPoint } from "@/lib/rentalSpecial";
 
@@ -122,14 +122,19 @@ function Chip({ icon, label, children }: { icon: React.ReactNode; label: string;
   );
 }
 
+// Lowest fare of the current results, shown as a badge in the header
+export type LowestFare = { amount: string; note: string } | null;
+
 export default function SpecialRentalSearch({
   initial,
   isSearching,
   onSearch,
+  lowest,
 }: {
   initial: SpecialSearch;
   isSearching: boolean;
   onSearch: (s: SpecialSearch) => void;
+  lowest?: LowestFare;
 }) {
   const [s, setS] = useState<SpecialSearch>(initial);
   const set = (patch: Partial<SpecialSearch>) => setS((prev) => ({ ...prev, ...patch }));
@@ -155,9 +160,29 @@ export default function SpecialRentalSearch({
             </button>
           ))}
         </div>
-        <p className="hidden items-center gap-1.5 text-[12px] font-medium text-gray-500 sm:flex">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Instant fares · No hidden charges
-        </p>
+        {lowest ? (
+          <div className="flex items-center gap-3">
+            <p className="hidden items-center gap-1.5 text-[12px] font-medium text-gray-500 lg:flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Instant fares · No hidden charges
+            </p>
+            <div className="flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-orange-50 to-amber-50 py-1.5 pl-1.5 pr-3.5 ring-1 ring-orange-200/70 sm:pr-4">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#FE5300] text-white shadow-[0_6px_14px_-4px_rgba(254,83,0,0.6)]">
+                <Tag className="h-4 w-4" />
+              </span>
+              <div className="leading-tight">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Starting from</p>
+                <p className="whitespace-nowrap">
+                  <span className="text-[17px] font-extrabold text-[#FE5300] sm:text-lg">{lowest.amount}</span>
+                  <span className="ml-1 text-[11px] font-medium text-gray-500">{lowest.note}</span>
+                </p>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <p className="hidden items-center gap-1.5 text-[12px] font-medium text-gray-500 sm:flex">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Instant fares · No hidden charges
+          </p>
+        )}
       </div>
 
       <form

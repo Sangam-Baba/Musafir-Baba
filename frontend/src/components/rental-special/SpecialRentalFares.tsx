@@ -54,7 +54,7 @@ export default function SpecialRentalFares({
     if (!introBlock) return line;
     return (
       <div>
-        <h2 className="text-lg md:text-xl font-bold text-gray-900 mb-3">{heading}</h2>
+        <h2 className="text-2xl font-bold leading-8 text-[#414c5a] mb-3">{heading}</h2>
         {introBlock}
         {line}
       </div>
@@ -70,7 +70,7 @@ export default function SpecialRentalFares({
   return (
     <div className={isSearching ? "opacity-60 transition-opacity" : ""}>
       <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-        <h2 className="text-lg md:text-xl font-bold text-gray-900">{heading}</h2>
+        <h2 className="text-2xl font-bold leading-8 text-[#414c5a]">{heading}</h2>
         <p className="text-[13px] text-gray-500">
           {Math.round(quote.distanceKm)} km · about {Math.round(quote.durationMin / 60)} h ·{" "}
           {roundTrip ? `Round trip${quote.days ? `, ${quote.days} day${quote.days > 1 ? "s" : ""}` : ""}` : "One way"}
