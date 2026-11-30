@@ -147,6 +147,8 @@ interface Package {
 interface PackageTableProps {
   packages: Package[];
   role?: string;
+  // Admin / superadmin, or staff with the "Approve package changes" permission
+  canApprove?: boolean;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
   onApprove?: (id: string, publish: boolean) => void;
@@ -157,6 +159,7 @@ interface PackageTableProps {
 export default function AuthorsList({
   packages,
   role,
+  canApprove,
   onEdit,
   onDelete,
   onApprove,
@@ -308,7 +311,7 @@ export default function AuthorsList({
                 )}
                 <TableCell className="py-2 text-right pr-4">
                   <div className="flex justify-end gap-1.5">
-                    {(cat.status.toLowerCase() === 'draft' || cat.status.toLowerCase().includes('pending updates')) && role && ['admin', 'superadmin'].includes(role) && (
+                    {(cat.status.toLowerCase() === 'draft' || cat.status.toLowerCase().includes('pending updates')) && (canApprove ?? (role ? ['admin', 'superadmin'].includes(role) : false)) && (
                       <>
                         {onApprove && (
                           <Button
@@ -395,7 +398,7 @@ export default function AuthorsList({
               </a>
               <h3 className="font-semibold text-lg">{cat.status}</h3>
               <div className="flex gap-2 pt-2">
-                {(cat.status.toLowerCase() === 'draft' || cat.status.toLowerCase().includes('pending updates')) && role && ['admin', 'superadmin'].includes(role) && (
+                {(cat.status.toLowerCase() === 'draft' || cat.status.toLowerCase().includes('pending updates')) && (canApprove ?? (role ? ['admin', 'superadmin'].includes(role) : false)) && (
                   <>
                     {onApprove && (
                       <Button

@@ -301,6 +301,13 @@ const getStaff = async (accessToken: string, id: string, role: string) => {
 };
 import { NAV_GROUPS } from "@/config/navigation";
 
+// Extra checkboxes per sidebar group, for rights that are actions rather than
+// screens. "holidays-approve": approve / reject staff edits to packages
+// (checked by the backend's /packages/:id/approve and /reject routes).
+const EXTRA_PERMISSIONS: Record<string, { label: string; permission: string }[]> = {
+  Packages: [{ label: "Approve package changes", permission: "holidays-approve" }],
+};
+
 function CreateEditStaff({
   id,
   onClose,
@@ -382,6 +389,14 @@ function CreateEditStaff({
         });
       }
     });
+
+    // Action permissions that aren't a sidebar screen of their own
+    for (const extra of EXTRA_PERMISSIONS[group.label] ?? []) {
+      if (!seenPermissions.has(extra.permission)) {
+        seenPermissions.add(extra.permission);
+        uniqueItems.push(extra);
+      }
+    }
 
     return {
       label: group.label,

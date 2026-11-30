@@ -213,9 +213,10 @@ export const getBatchByIds = async (accessToken: string, ids: string[]) => {
   return data?.data;
 };
 
-export const duplicateBatch = async (accessToken: string, id: string) => {
+// packageId (edit screen): the backend also attaches the copy to that package
+export const duplicateBatch = async (accessToken: string, id: string, packageId?: string) => {
   const res = await fetch(
-    `${process.env.NEXT_PUBLIC_BASE_URL}/batch/duplicate/${id}`,
+    `${process.env.NEXT_PUBLIC_BASE_URL}/batch/duplicate/${id}${packageId ? `?package=${encodeURIComponent(packageId)}` : ""}`,
     {
       method: "POST",
       headers: {
@@ -255,6 +256,8 @@ export const deleteReview = async (accessToken: string, id: string) => {
 };
 export default function CreatePackagePage() {
   const accessToken = useAdminAuthStore((state) => state.accessToken) as string;
+  // Deleting batches is admin / superadmin only (backend rule too)
+  const canDeleteBatch = ["admin", "superadmin"].includes(useAdminAuthStore((state) => state.role) as string);
   const queryClient = useQueryClient();
   const [showBatchModal, setShowBatchModal] = useState(false);
   const [editBatchId, setEditBatchId] = useState<string | null>(null);
@@ -554,7 +557,7 @@ export default function CreatePackagePage() {
                 <PackageTabPanel tab="batch">
                 <div className="bg-slate-50/40 p-3 border border-slate-200/80 rounded-lg space-y-3">
                   <FormLabel className="text-[12px] font-medium text-slate-700">Batch & Pricing</FormLabel>
-                  {batchDetails.map((field, index) => (<div key={field._id} className="flex justify-between items-center p-2 bg-gray-50 border rounded-md mb-2"><div className="flex items-center text-left gap-2"><span className="font-medium text-xs">{field?.name || `Batch ${index + 1}`}</span><span className="text-[10px] text-gray-500">{field?.startDate ? `${new Date(field?.startDate).toLocaleDateString()} → ${new Date(field?.endDate).toLocaleDateString()}` : "No date info"}</span></div><div className="flex gap-2"><Button type="button" variant="outline" size="sm" className="h-7 px-2 text-[10px]" onClick={() => handleBatchDuplicate(field._id)}>Duplicate</Button><Button type="button" variant="outline" size="sm" className="h-7 px-2 text-[10px]" onClick={() => handleBatchEdit(field._id)}>Edit</Button><Button type="button" variant="destructive" size="sm" className="h-7 px-2 text-[10px]" onClick={async () => { if (!window.confirm("Are you sure you want to delete this batch?")) return; const res = await deleteBatch(accessToken, field._id); if (res) { form.setValue("batch", form.getValues("batch").filter((id) => id !== field._id)); setBatchDetails((prev) => prev.filter((item) => item._id !== field._id)); } }}>Delete</Button></div></div>))}
+                  {batchDetails.map((field, index) => (<div key={field._id} className="flex justify-between items-center p-2 bg-gray-50 border rounded-md mb-2"><div className="flex items-center text-left gap-2"><span className="font-medium text-xs">{field?.name || `Batch ${index + 1}`}</span><span className="text-[10px] text-gray-500">{field?.startDate ? `${new Date(field?.startDate).toLocaleDateString()} → ${new Date(field?.endDate).toLocaleDateString()}` : "No date info"}</span></div><div className="flex gap-2"><Button type="button" variant="outline" size="sm" className="h-7 px-2 text-[10px]" onClick={() => handleBatchDuplicate(field._id)}>Duplicate</Button><Button type="button" variant="outline" size="sm" className="h-7 px-2 text-[10px]" onClick={() => handleBatchEdit(field._id)}>Edit</Button>{canDeleteBatch && (<Button type="button" variant="destructive" size="sm" className="h-7 px-2 text-[10px]" onClick={async () => { if (!window.confirm("Are you sure you want to delete this batch?")) return; const res = await deleteBatch(accessToken, field._id); if (res) { form.setValue("batch", form.getValues("batch").filter((id) => id !== field._id)); setBatchDetails((prev) => prev.filter((item) => item._id !== field._id)); } }}>Delete</Button>)}</div></div>))}
                   <Button type="button" size="sm" className="h-7 text-[11px]" onClick={() => setShowBatchModal(true)}>+ Add New Batch</Button>
                 </div>
                 </PackageTabPanel>

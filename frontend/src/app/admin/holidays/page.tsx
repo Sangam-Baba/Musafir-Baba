@@ -436,6 +436,7 @@ function PackagePage() {
                 : []
             }
             role={role}
+            canApprove={["admin", "superadmin"].includes(role) || permissions.includes("holidays-approve")}
             onEdit={handleEdit}
             onDelete={handleDelete}
             onApprove={handleApprove}

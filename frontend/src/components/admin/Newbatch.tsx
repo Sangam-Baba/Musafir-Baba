@@ -1,7 +1,7 @@
 "use client";
 import type React from "react";
 import { useEffect, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAdminAuthStore } from "@/store/useAdminAuthStore";
 import { Calendar as CalendarIcon, IndianRupee, Tag, X, ChevronLeft, ChevronRight } from "lucide-react";
@@ -22,8 +22,11 @@ interface Batch {
   status: string;
 }
 
-const createBatch = async (accessToken: string, form: Batch | Batch[]) => {
-  const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/batch`, {
+// packageId (edit screen): the backend attaches the new batch(es) to that
+// package at once instead of waiting for "Update Package"
+const createBatch = async (accessToken: string, form: Batch | Batch[], packageId?: string) => {
+  const qs = packageId ? `?package=${encodeURIComponent(packageId)}` : "";
+  const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/batch${qs}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -114,14 +117,17 @@ export const CreateBatchModal = ({
   onClose,
   existingBatch,
   packageDuration = 0,
+  packageId,
 }: {
   onBatchCreated: (batchId: string | string[]) => void;
   onBatchUpdated: (batchId: string) => void;
   onClose: () => void;
   existingBatch: string | null;
   packageDuration?: number;
+  packageId?: string;
 }) => {
   const accessToken = useAdminAuthStore((state) => state.accessToken) as string;
+  const queryClient = useQueryClient();
 
   const [form, setForm] = useState<Batch>({
     name: "",
@@ -191,7 +197,7 @@ export const CreateBatchModal = ({
 
           return { ...form, name: finalName, startDate: startDateStr, endDate: endDateStr };
         });
-        return createBatch(accessToken, batchesPayload);
+        return createBatch(accessToken, batchesPayload, packageId);
       }
     },
     onSuccess: (res) => {
@@ -201,6 +207,8 @@ export const CreateBatchModal = ({
           : `${selectedDates.length} Batch(es) created successfully!`
       );
       if (existingBatch) {
+        // so reopening this batch shows the saved values, not a cached copy
+        queryClient.invalidateQueries({ queryKey: ["batches", existingBatch] });
         onBatchUpdated?.(existingBatch);
       } else {
         const data = res?.data;

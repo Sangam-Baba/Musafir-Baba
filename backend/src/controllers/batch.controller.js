@@ -1,5 +1,16 @@
 import { Batch } from "../models/Batch.js";
+import { Package } from "../models/Package.js";
 import mongoose from "mongoose";
+
+// ?package={id} (sent by the package edit screen): attach the new batch(es)
+// to that package at once, so they no longer depend on the package form being
+// saved afterwards (and a stale form or pending edit can't drop them).
+// Without it nothing changes (the new-package screen links on create).
+const linkToPackage = async (req, ids) => {
+  const packageId = req.query.package;
+  if (!packageId || !mongoose.Types.ObjectId.isValid(packageId) || !ids.length) return;
+  await Package.updateOne({ _id: packageId }, { $addToSet: { batch: { $each: ids } } });
+};
 
 const createBatch = async (req, res) => {
   try {
@@ -21,6 +32,7 @@ const createBatch = async (req, res) => {
         }
       }
       const createdBatches = await Batch.insertMany(batches);
+      await linkToPackage(req, createdBatches.map((b) => b._id));
       return res.status(201).json({
         success: true,
         message: "Batches created successfully",
@@ -53,6 +65,7 @@ const createBatch = async (req, res) => {
       ...req.body,
     });
     await batch.save();
+    await linkToPackage(req, [batch._id]);
     res.status(201).json({
       success: true,
       message: "Batch created successfully",
@@ -99,6 +112,8 @@ const deleteBatch = async (req, res) => {
         .status(404)
         .json({ success: false, message: "Batch not found" });
     }
+    // and from every package that listed it (a deleted batch can't be shown)
+    await Package.updateMany({ batch: batch._id }, { $pull: { batch: batch._id } });
     res.status(200).json({
       success: true,
       message: "Batch deleted successfully",
@@ -197,6 +212,7 @@ const duplicateBatch = async (req, res) => {
       createdAt: undefined,
       updatedAt: undefined,
     });
+    await linkToPackage(req, [newBatch._id]);
     res.status(200).json({
       success: true,
       message: "Batch duplicated successfully",
