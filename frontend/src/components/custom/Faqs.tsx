@@ -16,9 +16,12 @@ type Faq = {
 
 interface FaqsProps {
   faqs: Faq[];
+  subtitle?: string; // line under the heading; defaults to the original text
 }
 
-export function Faqs({ faqs }: FaqsProps) {
+const DEFAULT_SUBTITLE = "Find quick answers to your travel and visa queries.";
+
+export function Faqs({ faqs, subtitle = DEFAULT_SUBTITLE }: FaqsProps) {
   // Split FAQs into 2 columns for medium+ screens
   const midIndex = Math.ceil(faqs.length / 2);
   const firstColumn = faqs.slice(0, midIndex);
@@ -36,7 +39,7 @@ export function Faqs({ faqs }: FaqsProps) {
             <span>Frequently asked</span> questions
           </h2>
           <p className="text-[14px] md:text-[16px] text-gray-600">
-            Find quick answers to your travel and visa queries.
+            {subtitle}
           </p>
         </div>
 

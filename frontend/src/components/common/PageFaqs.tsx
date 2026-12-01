@@ -7,8 +7,10 @@ import { getFAQSchema, type FaqsInterface } from "@/lib/schema/faq.schema";
 // question/answer pairs, so pages without FAQs are unchanged.
 export default function PageFaqs({
   faqs,
+  subtitle,
 }: {
   faqs?: Partial<FaqsInterface>[] | null;
+  subtitle?: string; // optional; the FAQ section's default line otherwise
 }) {
   const items = (faqs ?? [])
     .filter((f) => f?.question?.trim() && f?.answer?.trim())
@@ -18,7 +20,7 @@ export default function PageFaqs({
 
   return (
     <>
-      <Faqs faqs={items.map((f, i) => ({ id: i, ...f }))} />
+      <Faqs faqs={items.map((f, i) => ({ id: i, ...f }))} subtitle={subtitle} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

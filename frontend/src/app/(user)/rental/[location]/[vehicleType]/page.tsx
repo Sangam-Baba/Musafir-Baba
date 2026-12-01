@@ -193,7 +193,7 @@ export default async function DestinationPage({ params }: { params: Promise<{ lo
         initialLocationId={destData._id}
       />
 
-      <PageFaqs faqs={cityPage?.faqs} />
+      <PageFaqs faqs={cityPage?.faqs} subtitle="Find quick answers to your cab and car rental queries." />
     </main>
   );
 }
