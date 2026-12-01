@@ -759,6 +759,14 @@ export const CreateEditVehicle = ({
                       <FormControl>
                         <select {...field} className="w-full rounded-md border border-gray-300 p-2 text-sm">
                           <option value="" disabled>Select Type</option>
+                          {/* The vehicle's saved type when no type has that name any more
+                              (e.g. the type was renamed): shown as it is instead of the
+                              select silently displaying the first type */}
+                          {field.value &&
+                            Array.isArray(masterTypes?.data) &&
+                            !masterTypes.data.some((t: any) => t.name === field.value) && (
+                              <option value={field.value}>{field.value} (not in Vehicle Types)</option>
+                            )}
                           {masterTypes?.data?.map((t: any) => (
                             <option key={t._id} value={t.name}>{t.name}</option>
                           ))}

@@ -40,7 +40,7 @@ export default async function SpecialRentalPage({ page }: { page: SpecialRentalP
         typeHref={landing ? specialRentalPath(landing) : undefined}
         subHref={subLanding ? specialRentalPath(subLanding) : undefined}
       />
-      <PageFaqs faqs={page.faqs} />
+      <PageFaqs faqs={page.faqs} subtitle="Find quick answers to your cab and car rental queries." />
     </main>
   );
 }

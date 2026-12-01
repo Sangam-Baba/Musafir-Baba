@@ -4,6 +4,7 @@ import isAuthenticated from "../middleware/auth.middleware.js";
 import authorizedRoles from "../middleware/roleCheck.middleware.js";
 import { validateSession } from "../middleware/session.middleware.js";
 import { refuseSpecialTypeName } from "../controllers/rentalSpecial.controller.js";
+import { syncVehicleTypeName } from "../controllers/vehicleTypeRename.js";
 
 const masterDataRoutes = Router();
 
@@ -41,6 +42,8 @@ const applyRoutes = (path, controller) => {
 // /rental/{slug}); this check runs first and the type routes below are unchanged
 masterDataRoutes.post("/type", refuseSpecialTypeName);
 masterDataRoutes.patch("/type/:id", refuseSpecialTypeName);
+// Renaming a type also renames it on its vehicles (their URLs follow)
+masterDataRoutes.patch("/type/:id", syncVehicleTypeName);
 
 applyRoutes("/brand", brandController);
 applyRoutes("/type", typeController);

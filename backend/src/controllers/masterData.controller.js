@@ -49,7 +49,10 @@ const generateCRUD = (Model, modelName) => ({
       
       // Fallback for older existing items that don't have a slug yet
       if (!data) {
-        const regex = new RegExp(`^${slug.replace(/-/g, " ")}$`, "i");
+        // escaped: characters like ( or [ in the URL used to make an invalid
+        // pattern and a 500 instead of a 404; normal slugs match as before
+        const name = slug.replace(/-/g, " ").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const regex = new RegExp(`^${name}$`, "i");
         data = await Model.findOne({ name: regex });
       }
 
