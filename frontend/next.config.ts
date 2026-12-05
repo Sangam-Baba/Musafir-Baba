@@ -47,6 +47,16 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  // Generic cab search results (/rental/cab-search?…) must never be indexed:
+  // header on top of the page's own robots meta tag
+  async headers() {
+    return [
+      {
+        source: "/rental/cab-search",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, follow" }],
+      },
+    ];
+  },
   async redirects() {
     return [
       {
@@ -483,6 +493,23 @@ const nextConfig: NextConfig = {
         source: "/us-visa-appointment",
         destination: "/visa/us-visa",
         permanent: true,
+      },
+      // Old tempo traveller URLs (404 / duplicate) → current pages. Exact paths only;
+      // statusCode 301 as requested (permanent: true would send 308).
+      {
+        source: "/rental/delhi/traveller/26-seater-tempo-traveller-in-delhi",
+        destination: "/rental/delhi/tempo-traveller/26-seater",
+        statusCode: 301,
+      },
+      {
+        source: "/rental/delhi/traveller/9-seater-tempo-traveller-in-delhi",
+        destination: "/rental/delhi/tempo-traveller/9-seater",
+        statusCode: 301,
+      },
+      {
+        source: "/rental/delhi/traveller",
+        destination: "/rental/delhi/tempo-traveller",
+        statusCode: 301,
       },
     ];
   },

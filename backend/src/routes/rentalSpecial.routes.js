@@ -17,6 +17,7 @@ import {
   updateSubCategory,
   deleteSubCategory,
   getRelatedPageOptions,
+  matchSpecialPage,
 } from "../controllers/rentalSpecial.controller.js";
 import isAuthenticated from "../middleware/auth.middleware.js";
 import authorizedRoles from "../middleware/roleCheck.middleware.js";
@@ -37,6 +38,8 @@ const rentalSpecialRoutes = Router();
 
 // Public (used by /rental/{location}/{special-type}[/{slug}])
 rentalSpecialRoutes.get("/lookup", lookupSpecialPage);
+// Public: the special page for a searched route (rental search box)
+rentalSpecialRoutes.get("/match", matchSpecialPage);
 
 rentalSpecialRoutes.get("/types", ...typeAdmin, getAllSpecialTypes);
 rentalSpecialRoutes.get("/types/:id", ...typeAdmin, getSpecialTypeById);

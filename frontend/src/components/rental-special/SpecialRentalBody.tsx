@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Tag } from "lucide-react";
+import { cabSearchHref, fixedPickup, matchSpecialPath, sameRoute } from "@/lib/rentalCabSearch";
 import { BlogContent } from "@/components/custom/BlogContent";
 import QueryForm from "@/components/custom/QueryForm";
 import { getRideQuote, type RideQuote } from "@/lib/rideApi";
@@ -12,13 +14,14 @@ import SpecialRentalFares, { rupees } from "./SpecialRentalFares";
 import SpecialRentalAuthor from "./SpecialRentalAuthor";
 import SpecialRentalBreadcrumb from "./SpecialRentalBreadcrumb";
 import SpecialRentalRelated from "./SpecialRentalRelated";
+import CabSearchFilters, { applyCabFilters, CabSearchFilterSidebar, NO_FILTERS, type CabFilters } from "./CabSearchFilters";
 
 // Interactive part of a special rental page: the search (prices for the
 // admin's start point + where to come from the server's cached quote, else
 // the browser asks), then two columns — price table and content on the left,
 // minimum price + enquiry form on the right.
 
-async function fetchQuote(s: SpecialSearch): Promise<RideQuote> {
+export async function fetchQuote(s: SpecialSearch): Promise<RideQuote> {
   const res = await getRideQuote({
     pickup: { address: s.pickup.address || "", lat: s.pickup.lat, lng: s.pickup.lng },
     drop: { address: s.drop.address || "", lat: s.drop.lat, lng: s.drop.lng },
@@ -31,27 +34,27 @@ async function fetchQuote(s: SpecialSearch): Promise<RideQuote> {
 }
 
 // One way <-> 1-day round trip (back the same day) for the same route/date
-function companionSearch(s: SpecialSearch): SpecialSearch {
+export function companionSearch(s: SpecialSearch): SpecialSearch {
   return s.tripType === "ROUND_TRIP"
     ? { ...s, tripType: "ONE_WAY", returnDate: "" }
     : { ...s, tripType: "ROUND_TRIP", returnDate: s.rideDate };
 }
 
-function validate(s: SpecialSearch): string | null {
+export function validate(s: SpecialSearch): string | null {
   if (!s.pickup.address || !s.drop.address) return "Enter both pickup and drop locations";
   if (s.tripType === "ROUND_TRIP" && !s.returnDate) return "Please select a return date for your round trip";
   return null;
 }
 
 // Same lowest fare as MinPrice, for the badge in the search box header
-function lowestFare(quote: RideQuote | null): LowestFare {
+export function lowestFare(quote: RideQuote | null): LowestFare {
   if (!quote?.offers?.length) return null;
   const min = Math.min(...quote.offers.map((o) => o.baseFare));
   if (!Number.isFinite(min)) return null;
   return { amount: rupees(min), note: quote.tripType === "ROUND_TRIP" ? "round trip" : "one way" };
 }
 
-function MinPrice({ quote, isSearching }: { quote: RideQuote | null; isSearching: boolean }) {
+export function MinPrice({ quote, isSearching }: { quote: RideQuote | null; isSearching: boolean }) {
   const min = quote?.offers?.length ? Math.min(...quote.offers.map((o) => o.baseFare)) : null;
   return (
     <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-50 via-white to-amber-50 px-4 py-3 ring-1 ring-orange-200/70 shadow-[0_10px_30px_-14px_rgba(254,83,0,0.35)]">
@@ -91,8 +94,12 @@ export default function SpecialRentalBody({
   subHref?: string;
   initialRoundTripQuote?: Promise<RideQuote | null> | null;
 }) {
+  // From is fixed to Delhi (services start there). Every page's start point
+  // is Delhi today; one set elsewhere shows Delhi, and the server's cached
+  // quote (made for that other start) is skipped below
+  const fromIsDelhi = !page.searchFrom?.address || fixedPickup(page.searchFrom) === page.searchFrom;
   const [initial] = useState<SpecialSearch>(() => ({
-    pickup: page.searchFrom?.address ? page.searchFrom : { address: DEFAULT_FROM },
+    pickup: page.searchFrom?.address ? fixedPickup(page.searchFrom) : { address: DEFAULT_FROM },
     drop: page.searchTo ?? {},
     tripType: "ONE_WAY",
     rideDate: todayStr(),
@@ -110,6 +117,14 @@ export default function SpecialRentalBody({
   const [companion, setCompanion] = useState<RideQuote | null>(null);
   const [companionLoading, setCompanionLoading] = useState(false);
   const searchId = useRef(0); // ignores answers to an older search
+  // Same filters as /rental/cab-search: they only change which cards show
+  // (sorted cheapest first by default, as before); the minimum price and the
+  // search box's lowest fare still use all offers
+  const [filters, setFilters] = useState<CabFilters>(NO_FILTERS);
+  const shownQuote = useMemo(
+    () => (quote ? { ...quote, offers: applyCabFilters(quote.offers ?? [], filters) } : null),
+    [quote, filters],
+  );
 
   // "Enquire" on a card: bring the form into view and make it obvious —
   // glow + hint for a few seconds, cursor in its first field. The form
@@ -152,6 +167,7 @@ export default function SpecialRentalBody({
       return;
     }
     if (fromUser) userSearched.current = true;
+    setFilters(NO_FILTERS); // new prices: start with every vehicle shown
     const id = ++searchId.current;
     setCompanion(null);
     setCompanionLoading(false);
@@ -175,7 +191,7 @@ export default function SpecialRentalBody({
     let active = true;
     // Promise.resolve: a missing or already-resolved value is fine too, so
     // the page can never crash here; null just means the browser asks
-    Promise.resolve(initialQuote ?? null)
+    Promise.resolve(fromIsDelhi ? (initialQuote ?? null) : null)
       .catch(() => null)
       .then((q) => {
         if (!active || userSearched.current) return;
@@ -202,12 +218,87 @@ export default function SpecialRentalBody({
     return () => {
       active = false;
     };
-  }, [initialQuote, initialRoundTripQuote, run, initial, loadCompanion]);
+  }, [initialQuote, initialRoundTripQuote, run, initial, loadCompanion, fromIsDelhi]);
+
+  // A visitor's search: this page's cities -> prices here (as before); another
+  // live page's cities -> that page; otherwise the generic cab search page.
+  // If the match check fails, the generic page still shows the prices.
+  const router = useRouter();
+  const pathname = usePathname();
+  const [navigating, setNavigating] = useState(false);
+  const onSearch = useCallback(
+    async (s: SpecialSearch) => {
+      if (validate(s) || sameRoute(s, initial)) return run(s, true);
+      setNavigating(true);
+      const path = await matchSpecialPath(s);
+      if (path === pathname) {
+        setNavigating(false);
+        return run(s, true);
+      }
+      router.push(path || cabSearchHref(s));
+    },
+    [initial, run, router, pathname],
+  );
+
+  const overviewSection = page.overview ? (
+    <section className="mb-10">
+      {!page.hideOverviewHeading && (
+        <h2 className="text-2xl font-bold leading-8 text-[#414c5a] mb-3">
+          {page.overviewHeading?.trim() || "Overview"}
+        </h2>
+      )}
+      <div className="visa-prose prose prose-base max-w-none text-black leading-relaxed prose-ul:pl-5 prose-ol:pl-5 prose-li:my-0 prose-p:mb-4">
+        <BlogContent html={page.overview} />
+      </div>
+    </section>
+  ) : null;
+  const pricesSection = (
+    <section className="mb-10">
+      <SpecialRentalFares
+        quote={shownQuote}
+        companion={companion}
+        companionLoading={companionLoading}
+        isSearching={isSearching}
+        error={error}
+        title={page.pricesTitle}
+        intro={page.pricesContent}
+        onEnquire={highlightEnquiry}
+        keepOrder
+        sidebar={
+          quote?.offers?.length ? (
+            <CabSearchFilterSidebar
+              offers={quote.offers}
+              value={filters}
+              onChange={setFilters}
+              shown={shownQuote?.offers.length ?? 0}
+            />
+          ) : undefined
+        }
+        filters={
+          quote?.offers?.length ? (
+            <>
+              <div className="xl:hidden">
+                <CabSearchFilters offers={quote.offers} value={filters} onChange={setFilters} shown={shownQuote?.offers.length ?? 0} />
+              </div>
+              {!shownQuote?.offers.length && (
+                <p className="rounded-2xl border border-dashed border-gray-300 py-8 text-center text-sm text-gray-500">
+                  No vehicles match these filters.{" "}
+                  <button type="button" onClick={() => setFilters(NO_FILTERS)} className="font-semibold text-[#FE5300] hover:underline">
+                    Clear filters
+                  </button>
+                </p>
+              )}
+            </>
+          ) : null
+        }
+      />
+    </section>
+  );
 
   return (
     <>
       <div className="relative z-20 -mt-10 md:-mt-16 px-3 sm:px-4 md:px-8">
-        <SpecialRentalSearch initial={initial} isSearching={isSearching} onSearch={(s) => run(s, true)} lowest={lowestFare(quote)} />
+        <SpecialRentalSearch initial={initial} isSearching={isSearching || navigating} onSearch={onSearch} lowest={lowestFare(quote)} lockPickup />
       </div>
 
       <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8">
@@ -227,30 +318,9 @@ export default function SpecialRentalBody({
 
         <div className="mt-6 mb-10 flex flex-col md:flex-row gap-8">
           <div className="w-full md:w-[68%] lg:w-[72%] min-w-0">
-            {page.overview && (
-              <section className="mb-10">
-                {!page.hideOverviewHeading && (
-                  <h2 className="text-2xl font-bold leading-8 text-[#414c5a] mb-3">
-                    {page.overviewHeading?.trim() || "Overview"}
-                  </h2>
-                )}
-                <div className="visa-prose prose prose-base max-w-none text-black leading-relaxed prose-ul:pl-5 prose-ol:pl-5 prose-li:my-0 prose-p:mb-4">
-                  <BlogContent html={page.overview} />
-                </div>
-              </section>
-            )}
-            <section className="mb-10">
-              <SpecialRentalFares
-                quote={quote}
-                companion={companion}
-                companionLoading={companionLoading}
-                isSearching={isSearching}
-                error={error}
-                title={page.pricesTitle}
-                intro={page.pricesContent}
-                onEnquire={highlightEnquiry}
-              />
-            </section>
+            {/* Right under the search: prices first, then the overview */}
+            {pricesSection}
+            {overviewSection}
             {page.content && (
               <section className="visa-prose prose prose-base max-w-none text-black leading-relaxed prose-ul:pl-5 prose-ol:pl-5 prose-li:my-0 prose-p:mb-4 mb-10">
                 <BlogContent html={page.content} />
