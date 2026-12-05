@@ -12,7 +12,7 @@ import SpecialRentalLightbox from "./SpecialRentalLightbox";
 // fields (never commission / partner payout).
 
 const rupees = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
-const FEATURES_SHOWN = 2;
+const FEATURES_SHOWN = 3;
 
 type Trip = { tripType?: "ONE_WAY" | "ROUND_TRIP"; days?: number };
 
@@ -61,12 +61,17 @@ export default function SpecialRentalVehicleCard({
   // The quote's label ends in "• AC"; when the admin set AC / Non-AC the
   // badge shows that instead, so the two can't disagree
   const capacity = details?.acType ? offer.vehicleName.replace(/\s*•\s*AC\s*$/i, "") : offer.vehicleName;
+  // Spec chips: the quote label's parts ("4+1 seater", "AC"), then the
+  // admin's car details
+  const labelParts = capacity.split("•").map((s) => s.trim()).filter(Boolean);
   const specs = [
-    { Icon: Users, label: `${offer.seatingCapacity}`, title: `${offer.seatingCapacity} seats` },
-    details?.fuelType && { Icon: Fuel, label: details.fuelType, title: "Fuel" },
-    details?.transmission && { Icon: Settings2, label: details.transmission, title: "Transmission" },
-    typeof details?.luggage === "number" && { Icon: Briefcase, label: `${details.luggage}`, title: `${details.luggage} bag${details.luggage === 1 ? "" : "s"}` },
-  ].filter(Boolean) as { Icon: typeof Users; label: string; title: string }[];
+    ...(labelParts.some((p) => /seat/i.test(p)) ? [] : [{ Icon: Users, label: `${offer.seatingCapacity} seats` }]),
+    ...labelParts.map((p) => ({ Icon: /seat/i.test(p) ? Users : /^(non[\s-]?)?ac$/i.test(p) ? Snowflake : null, label: p })),
+    details?.acType && { Icon: Snowflake, label: details.acType },
+    details?.fuelType && { Icon: Fuel, label: details.fuelType },
+    details?.transmission && { Icon: Settings2, label: details.transmission },
+    typeof details?.luggage === "number" && { Icon: Briefcase, label: `${details.luggage} bag${details.luggage === 1 ? "" : "s"}` },
+  ].filter(Boolean) as { Icon: typeof Users | null; label: string }[];
   const features = details?.features ?? [];
 
   // Both prices, one way first
@@ -79,14 +84,15 @@ export default function SpecialRentalVehicleCard({
   return (
     <li
       title={details?.description || undefined}
-      className="@container group rounded-xl bg-white p-2.5 ring-1 ring-gray-200/80 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-all duration-200 hover:ring-orange-200 hover:shadow-[0_10px_28px_-14px_rgba(254,83,0,0.35)]"
+      className="@container group rounded-xl bg-white p-3 ring-1 ring-gray-200/80 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-all duration-200 hover:ring-orange-200 hover:shadow-[0_10px_28px_-14px_rgba(254,83,0,0.35)]"
     >
-      {/* Narrow card (phones, md tablets): photo + details on top, prices +
-          actions below. Wide card (>= 512px): one row. */}
-      <div className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 @lg:flex @lg:gap-3">
+      {/* Narrow card (phones, md tablets): photo + details, then prices, then
+          actions. Wide card (>= 512px): photo · details · prices on top, a
+          thin action bar under details + prices. */}
+      <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-x-3 gap-y-2.5 @lg:grid-cols-[136px_minmax(0,1fr)_auto] @lg:gap-x-4 @lg:gap-y-2">
         {/* Thumbnail */}
         <div
-          className={`relative aspect-[4/3] w-[96px] shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-orange-50 via-white to-gray-100 @lg:w-[132px] ${images.length ? "cursor-zoom-in" : ""}`}
+          className={`relative col-start-1 row-start-1 aspect-[4/3] w-[88px] self-center overflow-hidden rounded-lg bg-gradient-to-br from-orange-50 via-white to-gray-100 @lg:row-span-2 @lg:w-[136px] ${images.length ? "cursor-zoom-in" : ""}`}
           role={images.length ? "button" : undefined}
           tabIndex={images.length ? 0 : undefined}
           aria-label={images.length ? `View ${offer.category} photos` : undefined}
@@ -131,12 +137,6 @@ export default function SpecialRentalVehicleCard({
               <Car className="h-9 w-9" strokeWidth={1.2} />
             </div>
           )}
-          {details?.acType && (
-            <span className="absolute left-1 top-1 inline-flex items-center gap-0.5 rounded-full bg-white/90 px-1.5 py-px text-[9.5px] font-semibold text-gray-800 shadow-sm backdrop-blur">
-              <Snowflake className="h-2.5 w-2.5 text-sky-500" />
-              {details.acType}
-            </span>
-          )}
           {images.length > 1 && (
             <>
               <button
@@ -180,79 +180,82 @@ export default function SpecialRentalVehicleCard({
         </div>
 
         {/* Details */}
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="min-w-0">
-            <h3 className="truncate text-[14.5px] font-semibold leading-tight tracking-tight text-gray-900">{offer.category}</h3>
-            <p className="truncate text-[11.5px] text-gray-500">
-              {details?.exampleModels ? `${details.exampleModels} · ${capacity}` : capacity}
-            </p>
-          </div>
-          <ul className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] text-gray-600">
-            {specs.map(({ Icon, label, title }) => (
-              <li key={title} title={title} className="inline-flex items-center gap-1">
-                <Icon className="h-3 w-3 text-gray-400" />
+        <div className="col-start-2 row-start-1 min-w-0 self-center">
+          <h3 className="truncate text-[15px] font-semibold leading-tight tracking-tight text-gray-900">{offer.category}</h3>
+          {details?.exampleModels && <p className="mt-0.5 truncate text-[11.5px] text-gray-500">{details.exampleModels} or similar</p>}
+          <ul className="mt-2 flex flex-wrap gap-1.5">
+            {specs.map(({ Icon, label }) => (
+              <li
+                key={label}
+                className="inline-flex items-center gap-1 rounded-md bg-gray-50 px-2 py-0.5 text-[11.5px] font-medium text-gray-700 ring-1 ring-inset ring-gray-200/80"
+              >
+                {Icon && <Icon className={`h-3 w-3 ${Icon === Snowflake ? "text-sky-500" : "text-gray-400"}`} />}
                 {label}
               </li>
             ))}
+            {features.slice(0, FEATURES_SHOWN).map((f) => (
+              <li key={f} className="rounded-md bg-orange-50/60 px-2 py-0.5 text-[11.5px] font-medium text-orange-700 ring-1 ring-inset ring-orange-200">
+                {f}
+              </li>
+            ))}
+            {features.length > FEATURES_SHOWN && (
+              <li
+                className="rounded-md bg-gray-50 px-2 py-0.5 text-[11.5px] font-medium text-gray-500 ring-1 ring-inset ring-gray-200/80"
+                title={features.slice(FEATURES_SHOWN).join(", ")}
+              >
+                +{features.length - FEATURES_SHOWN}
+              </li>
+            )}
           </ul>
-          {features.length > 0 && (
-            <ul className="flex flex-wrap gap-1">
-              {features.slice(0, FEATURES_SHOWN).map((f) => (
-                <li key={f} className="rounded bg-orange-50 px-1.5 py-px text-[10.5px] font-medium text-orange-800">
-                  {f}
-                </li>
-              ))}
-              {features.length > FEATURES_SHOWN && (
-                <li className="rounded bg-gray-100 px-1.5 py-px text-[10.5px] font-medium text-gray-500" title={features.slice(FEATURES_SHOWN).join(", ")}>
-                  +{features.length - FEATURES_SHOWN}
-                </li>
-              )}
-            </ul>
+          {details?.description && (
+            <p className="mt-1.5 line-clamp-2 text-[12px] leading-snug text-gray-500 @lg:line-clamp-1">{details.description}</p>
           )}
         </div>
 
-        {/* Prices + action */}
-        <div className="col-span-2 flex items-end justify-between gap-3 border-t border-dashed border-gray-200 pt-2.5 @lg:shrink-0 @lg:flex-col @lg:items-end @lg:gap-1.5 @lg:border-0 @lg:pl-1 @lg:pt-0">
-          <dl className="flex gap-5 @lg:block @lg:min-w-[152px] @lg:space-y-0.5">
-            {rows.map((r, i) => (
-              <div key={tripLabel(r.trip)} className="flex flex-col @lg:flex-row @lg:items-baseline @lg:justify-between @lg:gap-2">
-                <dt className="text-[10.5px] font-medium text-gray-500">{tripLabel(r.trip)}</dt>
-                <dd className={`font-bold leading-tight tracking-tight text-gray-900 ${i === 0 ? "text-[17px]" : "text-[15px]"}`}>
-                  {rupees(r.offer.baseFare)}
-                </dd>
-              </div>
-            ))}
-            {!alt && otherLoading && (
-              <div className="flex flex-col gap-1 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-2">
-                <dt className="text-[10.5px] font-medium text-gray-400">{searchedIsRound ? "One way" : "Round trip · 1 day"}</dt>
-                <dd className="h-3.5 w-12 animate-pulse rounded bg-gray-200" />
-              </div>
-            )}
-          </dl>
-          <div className="flex shrink-0 flex-col-reverse items-end gap-1 @lg:flex-row @lg:items-center @lg:gap-2">
-            {fareRows.length > 0 && (
-              <button
-                type="button"
-                aria-expanded={showFare}
-                className="inline-flex items-center text-[10.5px] font-medium text-gray-500 hover:text-[#FE5300]"
-                onClick={() => setShowFare((v) => !v)}
-              >
-                Details
-                <ChevronDown className={`h-3 w-3 transition-transform ${showFare ? "rotate-180" : ""}`} />
-              </button>
-            )}
-            <a
-              href="#enquiry"
-              onClick={(e) => {
-                if (!onEnquire) return; // plain jump to the form
-                e.preventDefault();
-                onEnquire(offer.category);
-              }}
-              className="rounded-full bg-gray-900 px-4 py-2 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#FE5300] @lg:px-3.5 @lg:py-1.5 @lg:text-[12px]"
+        {/* Prices: narrow = side by side; wide = right column, searched trip big */}
+        <dl className="col-span-2 col-start-1 row-start-2 flex gap-5 border-t border-dashed border-gray-200 pt-2.5 @lg:border-0 @lg:pt-0 @lg:col-span-1 @lg:col-start-3 @lg:row-start-1 @lg:block @lg:min-w-[150px] @lg:self-center @lg:text-right">
+          {rows.map((r, i) => (
+            <div key={tripLabel(r.trip)} className={i === 0 ? "" : "@lg:mt-1 @lg:flex @lg:items-baseline @lg:justify-end @lg:gap-1.5"}>
+              <dt className="text-[11px] font-medium text-gray-500">{tripLabel(r.trip)}</dt>
+              <dd className={`font-bold leading-tight tracking-tight text-gray-900 ${i === 0 ? "text-[17px] @lg:text-[20px]" : "text-[15px] @lg:text-[14px] @lg:font-semibold @lg:text-gray-700"}`}>
+                {rupees(r.offer.baseFare)}
+              </dd>
+            </div>
+          ))}
+          {!alt && otherLoading && (
+            <div className="flex flex-col gap-1 @lg:mt-1 @lg:flex-row @lg:items-center @lg:justify-end @lg:gap-1.5">
+              <dt className="text-[11px] font-medium text-gray-400">{searchedIsRound ? "One way" : "Round trip · 1 day"}</dt>
+              <dd className="h-3.5 w-12 animate-pulse rounded bg-gray-200" />
+            </div>
+          )}
+        </dl>
+
+        {/* Actions: narrow = beside the prices (right); wide = bar under details + prices */}
+        <div className="col-span-2 col-start-1 row-start-2 flex flex-col-reverse items-end gap-1.5 self-end justify-self-end @lg:col-start-2 @lg:row-start-2 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-3 @lg:self-auto @lg:justify-self-stretch @lg:border-t @lg:border-dashed @lg:border-gray-200 @lg:pt-2">
+          {fareRows.length > 0 ? (
+            <button
+              type="button"
+              aria-expanded={showFare}
+              className="inline-flex items-center gap-0.5 text-[12px] font-medium text-gray-500 hover:text-[#FE5300]"
+              onClick={() => setShowFare((v) => !v)}
             >
-              Enquire
-            </a>
-          </div>
+              Fare details
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showFare ? "rotate-180" : ""}`} />
+            </button>
+          ) : (
+            <span />
+          )}
+          <a
+            href="#enquiry"
+            onClick={(e) => {
+              if (!onEnquire) return; // plain jump to the form
+              e.preventDefault();
+              onEnquire(offer.category);
+            }}
+            className="rounded-full bg-gray-900 px-5 py-1.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#FE5300]"
+          >
+            Enquire
+          </a>
         </div>
       </div>
 

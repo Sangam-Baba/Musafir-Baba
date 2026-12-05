@@ -592,6 +592,55 @@ export const lookupSpecialPage = async (req, res) => {
   }
 };
 
+/* ------------------------------------------------------- route match */
+
+// City of an address, for comparing routes: its first part ("Shimla, Himachal
+// Pradesh, …" -> "shimla"), accents removed ("Haridwār" -> "haridwar"),
+// lowercase, letters/digits only. "New Delhi" counts as Delhi.
+const CITY_ALIASES = { "new delhi": "delhi" };
+export const cityKey = (address) => {
+  const first = String(address ?? "").split(",")[0];
+  const key = first
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  return CITY_ALIASES[key] || key;
+};
+const DEFAULT_FROM_CITY = "delhi"; // a page without a start point searches from Delhi (frontend DEFAULT_FROM)
+
+// Public: GET /rental-special/match?from={address}&to={address}
+// -> { data: { path } } for the live special page whose saved route has the
+// same cities, else { data: null }. Pages with a permalink win over landing
+// pages, then the oldest. Read only; used by the rental search box to open
+// that page instead of the generic /rental/cab-search.
+export const matchSpecialPage = async (req, res) => {
+  try {
+    res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
+    const from = cityKey(typeof req.query.from === "string" ? req.query.from : "");
+    const to = cityKey(typeof req.query.to === "string" ? req.query.to : "");
+    if (!from || !to) return res.status(200).json({ success: true, data: null });
+    const pages = await RentalSpecialPage.find({ status: "active", "searchTo.address": { $nin: [null, ""] } })
+      .select("specialType subCategory slug searchFrom searchTo")
+      .populate("specialType", "slug status")
+      .populate("subCategory", "slug status")
+      .sort({ createdAt: 1 })
+      .lean();
+    const live = pages.filter(
+      (p) =>
+        p.specialType?.status === "active" &&
+        (!p.subCategory || p.subCategory.status === "active") &&
+        (cityKey(p.searchFrom?.address) || DEFAULT_FROM_CITY) === from &&
+        cityKey(p.searchTo?.address) === to,
+    );
+    const best = live.find((p) => p.slug) || live[0];
+    res.status(200).json({ success: true, data: best ? { path: specialPath(best) } : null });
+  } catch {
+    serverError(res);
+  }
+};
+
 /* ------------------------------------------------- vehicle-type guard */
 
 // Runs before the existing vehicle-type create / update (registered in

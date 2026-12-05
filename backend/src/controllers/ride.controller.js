@@ -188,7 +188,9 @@ export async function getActivePricingConfig() {
 // city -- same matching rules as computeCategoryOffers. Informational only
 // (eligibleCount); never affects the price.
 async function countEligibleVehiclesByCategory(pickupAddress) {
-  const vehicles = await PartnerVehicle.find({ status: "Active", isDeleted: false }).lean();
+  // Only the fields the count uses: some vehicles keep their photos inline
+  // (megabytes each), and loading them made every quote take seconds.
+  const vehicles = await PartnerVehicle.find({ status: "Active", isDeleted: false }).select("_id partnerId category").lean();
   if (!vehicles.length) return new Map();
 
   const partnerIds = [...new Set(vehicles.map((v) => String(v.partnerId)))];

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowUpDown, CalendarDays, Clock3, MapPin, Navigation, Search, Tag, Undo2 } from "lucide-react";
+import { ArrowUpDown, CalendarDays, Clock3, Lock, MapPin, Navigation, Search, Tag, Undo2 } from "lucide-react";
 import LocationAutocompleteInput from "@/components/mbgo/LocationAutocompleteInput";
 import type { SpecialSearchPoint } from "@/lib/rentalSpecial";
 
@@ -130,11 +130,13 @@ export default function SpecialRentalSearch({
   isSearching,
   onSearch,
   lowest,
+  lockPickup,
 }: {
   initial: SpecialSearch;
   isSearching: boolean;
   onSearch: (s: SpecialSearch) => void;
   lowest?: LowestFare;
+  lockPickup?: boolean; // From is fixed (services start from Delhi): shown, not editable, no swap
 }) {
   const [s, setS] = useState<SpecialSearch>(initial);
   const set = (patch: Partial<SpecialSearch>) => setS((prev) => ({ ...prev, ...patch }));
@@ -194,13 +196,28 @@ export default function SpecialRentalSearch({
       >
         {/* Route: From | To, swap button on the shared edge */}
         <div className="relative flex flex-col divide-y divide-gray-200 rounded-2xl border border-gray-200 bg-white md:flex-row md:divide-x md:divide-y-0">
-          <LocationField
-            label="From"
-            icon={<Navigation className="h-4 w-4 text-emerald-500" />}
-            point={s.pickup}
-            placeholder="Pickup city or address"
-            onChange={(pickup) => set({ pickup })}
-          />
+          {lockPickup ? (
+            <div className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3.5 sm:px-5 sm:py-4" title="Our cabs currently start from Delhi">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-50 ring-1 ring-gray-100">
+                <Navigation className="h-4 w-4 text-emerald-500" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <span className={fieldLabel}>From</span>
+                <p className={`${fieldValue} mt-1 flex items-center gap-1.5`}>
+                  {s.pickup.address}
+                  <Lock className="h-3.5 w-3.5 text-gray-400" aria-label="Fixed" />
+                </p>
+              </div>
+            </div>
+          ) : (
+            <LocationField
+              label="From"
+              icon={<Navigation className="h-4 w-4 text-emerald-500" />}
+              point={s.pickup}
+              placeholder="Pickup city or address"
+              onChange={(pickup) => set({ pickup })}
+            />
+          )}
           <LocationField
             label="To"
             icon={<MapPin className="h-4 w-4 text-[#FE5300]" />}
@@ -208,6 +225,7 @@ export default function SpecialRentalSearch({
             placeholder="Where to?"
             onChange={(drop) => set({ drop })}
           />
+          {!lockPickup && (
           <button
             type="button"
             onClick={() => set({ pickup: s.drop, drop: s.pickup })}
@@ -217,6 +235,7 @@ export default function SpecialRentalSearch({
           >
             <ArrowUpDown className="h-4 w-4 md:rotate-90" />
           </button>
+          )}
         </div>
 
         {/* When + button */}
