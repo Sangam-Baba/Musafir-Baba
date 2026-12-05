@@ -4,8 +4,11 @@ import { EnquiryOtp } from "../models/OtpEnquiry.js";
 import { thankYouEnquirySubmit } from "../utils/thankYouEnquirySubmit.js";
 const createContact = async (req, res) => {
   try {
-    const { name, phone, email } = req.body;
-    if (!name || !phone || !email) {
+    const { name, phone } = req.body;
+    // Email is optional (the website's step-by-step enquiry form has no email
+    // field); forms that send one work exactly as before
+    const email = typeof req.body.email === "string" ? req.body.email.trim() : "";
+    if (!name || !phone) {
       return res
         .status(400)
         .json({ success: false, message: "All fields are required" });
@@ -99,8 +102,9 @@ const createContact = async (req, res) => {
 
     // Send admin alert (with replyTo customer email) & customer confirmation in parallel
     Promise.allSettled([
-      sendEmail(toEmail, subject, emailBody, [], contact.email),
-      sendEmail(email, clientSubject, clientEmailBody)
+      sendEmail(toEmail, subject, emailBody, [], contact.email || null),
+      // customer thank-you only when they gave an email
+      email ? sendEmail(email, clientSubject, clientEmailBody) : Promise.resolve(null)
     ]).then(([adminRes, clientRes]) => {
       if (adminRes.status === "fulfilled" && adminRes.value?.error) {
         console.error("Admin Enquiry Email Error:", adminRes.value.error);

@@ -110,6 +110,7 @@ export default function FloatingButton() {
       {/* Compact "Ask Baba" pill (after scrolling) — same open / dismiss actions as the card */}
       {!isOpen && showTeaser && compact && (
         <div
+          data-chat-teaser
           className={`fixed ${hasStickyPriceBar ? "bottom-[153px]" : "bottom-[93px]"} right-[80px] md:bottom-[34px] md:right-[92px] z-50 flex items-center gap-1 pl-3 pr-1 py-1 rounded-full bg-gradient-to-r from-[#FE5300] to-amber-500 text-white shadow-[0_10px_25px_-6px_rgba(254,83,0,0.55)] ring-2 ring-white animate-in fade-in slide-in-from-right-2 duration-300`}
         >
           <button type="button" onClick={handleOpenChat} className="flex items-center gap-1.5 py-1 text-[13px] font-bold tracking-tight" aria-label="Ask Baba — open chat">
@@ -131,6 +132,7 @@ export default function FloatingButton() {
       {/* Floating Teaser Message Card */}
       {!isOpen && showTeaser && !compact && (
         <div
+          data-chat-teaser
           onClick={handleOpenChat}
           className={`fixed ${hasStickyPriceBar ? "bottom-[205px]" : "bottom-[145px]"} right-4 md:bottom-[72px] md:right-6 z-50 w-72 sm:w-80 rounded-2xl p-[1.5px] bg-gradient-to-br from-[#FE5300] via-amber-400 to-orange-300 shadow-[0_18px_45px_-10px_rgba(254,83,0,0.45)] cursor-pointer group hover:-translate-y-0.5 transition-[opacity,transform] duration-300 animate-in fade-in slide-in-from-bottom-3`}
           role="button"
