@@ -15,6 +15,7 @@ import {
   MessageSquareText,
   Pencil,
   Phone,
+  PhoneCall,
   RefreshCcw,
   Send,
   ShieldCheck,
@@ -23,6 +24,7 @@ import {
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { getCities, getStates } from "@/actions/location";
+import { CONTACT_INFO } from "@/config/contact";
 
 // Step-by-step enquiry form (every QueryForm except the home page's "grid"
 // one). One step open at a time — contact, location, interests, confirm —
@@ -296,6 +298,18 @@ export default function QuickQueryForm({ className }: { className?: string }) {
         </p>
         <h4 className="mt-1 text-xl font-extrabold tracking-tight text-gray-900">Plan your trip with us</h4>
         <p className="mt-0.5 text-[12.5px] text-gray-500">Tell us a little, our travel expert will call you back.</p>
+        {/* Prefer to talk: opens the phone's dialer (calling app on desktop) */}
+        <a
+          href={`tel:${CONTACT_INFO.PHONE_NUMBER}`}
+          className="group/call relative mt-3 inline-flex items-center gap-2 rounded-full bg-white py-1 pl-1 pr-3.5 text-[12.5px] font-semibold text-gray-800 shadow-sm ring-1 ring-orange-200/80 transition-all hover:ring-[#FE5300] hover:shadow-[0_6px_16px_-8px_rgba(254,83,0,0.6)]"
+          aria-label={`Call us on ${CONTACT_INFO.PHONE_NUMBER_FORMATTED}`}
+        >
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500 text-white transition-transform group-hover/call:scale-105">
+            <PhoneCall className="h-3.5 w-3.5" />
+          </span>
+          <span className="text-gray-500 font-medium">Prefer to talk?</span>
+          <span className="tabular-nums group-hover/call:text-[#FE5300]">{CONTACT_INFO.PHONE_NUMBER_FORMATTED}</span>
+        </a>
         <div className="mt-3.5 flex items-center gap-1.5" aria-label={`${progress}% complete`}>
           {[0, 1, 2, 3].map((i) => (
             <span key={i} className="h-1.5 flex-1 overflow-hidden rounded-full bg-orange-100">
