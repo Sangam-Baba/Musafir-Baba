@@ -43,6 +43,7 @@ import {
 } from "../ui/select";
 import Image from "next/image";
 import { getStates, getCities } from "@/actions/location";
+import QuickQueryForm from "./QuickQueryForm";
 
 const EnquiryFromSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -74,7 +75,19 @@ const createContact = async (formData: EnquiryFromType) => {
   return res.json();
 };
 
-export default function QueryForm({
+// Which form shows: the home page's "grid" (and the unused "minimal") keep
+// the original form below, unchanged; every other place (page cards, Enquire
+// Now tab, Apply Now popups, mobile bottom bar) gets the step-by-step form.
+export default function QueryForm(props: {
+  className?: string;
+  variant?: "default" | "minimal" | "grid";
+  formId?: string;
+}) {
+  if (props.variant === "grid" || props.variant === "minimal") return <ClassicQueryForm {...props} />;
+  return <QuickQueryForm className={props.className} />;
+}
+
+function ClassicQueryForm({
   className,
   variant = "default",
   formId,

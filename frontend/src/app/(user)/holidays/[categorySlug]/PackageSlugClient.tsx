@@ -2,7 +2,9 @@
 import React, { useEffect, useState } from "react";
 import { Clock, IndianRupee, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import PackageCard from "@/components/custom/PackageCard";
-import { FilterSection, RangeField } from "@/components/custom/DestinationPackagesClient";
+import { FilterSection, RangeField, SubCheck, subOptionClass } from "@/components/custom/DestinationPackagesClient";
+// Same budget filter as /rental/cab-search (two-handle slider + price bands)
+import { DualRange, inBand, priceBands } from "@/components/rental-special/CabSearchFilters";
 import {
   Select,
   SelectContent,
@@ -82,6 +84,9 @@ function GroupPkgClient({
     sort: "",
     price: 500000,
     duration: 25,
+    minPrice: 0, // budget slider, 0 = no lower limit
+    maxPrice: 0, // budget slider, 0 = no upper limit
+    bands: [] as string[], // budget price bands "lo:hi", empty = all
   });
   const [filteredPkgs, setFilteredPkgs] = useState<Package[]>(
     packagesData ?? [],
@@ -99,6 +104,9 @@ function GroupPkgClient({
               ?.toLowerCase()
               .includes(filter.search.toLowerCase())) &&
           (pkg.batch?.[0]?.quad ?? 0) <= filter.price &&
+          (!filter.minPrice || (pkg.batch?.[0]?.quad ?? 0) >= filter.minPrice) &&
+          (!filter.maxPrice || (pkg.batch?.[0]?.quad ?? 0) <= filter.maxPrice) &&
+          (!filter.bands.length || filter.bands.some((b) => inBand(pkg.batch?.[0]?.quad ?? 0, b))) &&
           (pkg.duration?.days ?? 0) <= filter.duration
         );
       })
@@ -125,12 +133,32 @@ function GroupPkgClient({
       sort: "",
       price: 500000,
       duration: 25,
+      minPrice: 0,
+      maxPrice: 0,
+      bands: [] as string[],
     };
     setFilter(reset);
     setFilteredPkgs(packages);
   };
   const isFiltered =
-    filter.search !== "" || filter.price !== 500000 || filter.duration !== 25;
+    filter.search !== "" ||
+    filter.price !== 500000 ||
+    filter.duration !== 25 ||
+    !!filter.minPrice ||
+    !!filter.maxPrice ||
+    filter.bands.length > 0;
+
+  // Budget: range of the prices on this page (within the same ₹5L cap as before)
+  const prices = packages.map((p) => p.batch?.[0]?.quad ?? 0).filter((q) => q <= 500000);
+  const priceStep = prices.length && Math.max(...prices) - Math.min(...prices) > 50000 ? 1000 : 100;
+  const lowEnd = prices.length ? Math.floor(Math.min(...prices) / priceStep) * priceStep : 0;
+  const highEnd = prices.length ? Math.ceil(Math.max(...prices) / priceStep) * priceStep : 0;
+  const lowVal = filter.minPrice && filter.minPrice > lowEnd ? Math.min(filter.minPrice, highEnd) : lowEnd;
+  const highVal = filter.maxPrice && filter.maxPrice < highEnd ? Math.max(filter.maxPrice, lowEnd) : highEnd;
+  const bands = priceBands(prices, "spread");
+  const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
+  const toggleBand = (k: string) =>
+    setFilter((prev) => ({ ...prev, bands: prev.bands.includes(k) ? prev.bands.filter((x) => x !== k) : [...prev.bands, k] }));
 
   const panel = (
     <div className="divide-y divide-slate-100">
@@ -148,18 +176,41 @@ function GroupPkgClient({
         </div>
       </FilterSection>
 
-      <FilterSection title="Budget" icon={IndianRupee}>
-        <RangeField
-          value={filter.price}
-          min={0}
-          max={500000}
-          onChange={(v) => setFilter((prev) => ({ ...prev, price: v }))}
-          display={`Up to ₹${filter.price.toLocaleString()}`}
-          suffix="/ person"
-          minLabel="₹0"
-          maxLabel="₹5L"
-        />
-      </FilterSection>
+      {highEnd > lowEnd && (
+        <FilterSection title="Budget" icon={IndianRupee}>
+          <p className="mb-2 text-sm font-semibold text-slate-900">
+            {inr(lowVal)} – {inr(highVal)}
+            <span className="ml-1 font-normal text-slate-500">/ person</span>
+          </p>
+          <DualRange
+            min={lowEnd}
+            max={highEnd}
+            step={priceStep}
+            low={lowVal}
+            high={highVal}
+            // a handle at its end = no limit on that side
+            onChange={(l, h) => setFilter((prev) => ({ ...prev, minPrice: l <= lowEnd ? 0 : l, maxPrice: h >= highEnd ? 0 : h }))}
+          />
+          <div className="mt-1 flex justify-between text-[11px] text-slate-400">
+            <span>{inr(lowEnd)}</span>
+            <span>{inr(highEnd)}</span>
+          </div>
+          {bands.length > 1 && (
+            <div className="mt-3 space-y-1">
+              {bands.map((b) => {
+                const on = filter.bands.includes(b.key);
+                return (
+                  <button key={b.key} type="button" role="checkbox" aria-checked={on} className={subOptionClass(on)} onClick={() => toggleBand(b.key)}>
+                    <SubCheck active={on} />
+                    <span className="min-w-0 flex-1">{b.label}</span>
+                    <span className={`text-xs tabular-nums ${on ? "text-[#FE5300]" : "text-slate-400"}`}>({b.count})</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </FilterSection>
+      )}
 
       <FilterSection title="Duration" icon={Clock}>
         <RangeField

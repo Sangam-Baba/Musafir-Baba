@@ -458,3 +458,14 @@ input[type="number"] {
   justify-content: center;
   flex-shrink: 0;
 }
+
+/* While a visitor is filling an enquiry form (QuickQueryForm sets this
+   class), the chat assistant's pop-up message steps aside so it never covers
+   the form. Only hides that message: the chat button, the chat window and
+   their timers are unchanged, and it comes back once the form is left. */
+html.enquiry-filling [data-chat-teaser] {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: opacity 0.2s, visibility 0.2s;
+}

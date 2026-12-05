@@ -20,7 +20,7 @@ export interface CabFilters {
 }
 export const NO_FILTERS: CabFilters = { types: [], minSeats: 0, sort: "low", minPrice: 0, maxPrice: 0, bands: [] };
 
-const inBand = (fare: number, band: string) => {
+export const inBand = (fare: number, band: string) => {
   const [lo, hi] = band.split(":").map(Number);
   return fare >= lo && (!hi || fare < hi);
 };
@@ -45,17 +45,32 @@ const isActive = (f: CabFilters) =>
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
-// Up to four price bands across the fares, cut at round numbers
-function priceBands(fares: number[]) {
+// Up to four price bands across the fares, cut at round numbers. Default
+// (cab search): evenly across the price span. "spread" (holiday pages, many
+// items with a few very dear ones): cut where the items fall (quartiles), so
+// each band holds a fair share.
+export function priceBands(fares: number[], mode: "span" | "spread" = "span") {
   if (fares.length < 2) return [];
   const min = Math.min(...fares);
   const max = Math.max(...fares);
   const span = max - min;
   if (span <= 0) return [];
-  const unit = span >= 4000 ? 1000 : span >= 1000 ? 500 : 100;
-  const cuts = [...new Set([1, 2, 3].map((k) => Math.round((min + (span * k) / 4) / unit) * unit))].filter(
-    (c) => c > min && c <= max,
-  );
+  let cuts: number[];
+  if (mode === "spread") {
+    const sorted = [...fares].sort((a, b) => a - b);
+    const nice = (v: number) => {
+      const unit = v >= 50000 ? 5000 : v >= 10000 ? 1000 : v >= 1000 ? 500 : 100;
+      return Math.round(v / unit) * unit;
+    };
+    cuts = [...new Set([0.25, 0.5, 0.75].map((q) => nice(sorted[Math.floor(q * (sorted.length - 1))])))].filter(
+      (c) => c > min && c <= max,
+    );
+  } else {
+    const unit = span >= 4000 ? 1000 : span >= 1000 ? 500 : 100;
+    cuts = [...new Set([1, 2, 3].map((k) => Math.round((min + (span * k) / 4) / unit) * unit))].filter(
+      (c) => c > min && c <= max,
+    );
+  }
   const edges = [0, ...cuts, 0];
   return edges
     .slice(0, -1)
@@ -69,7 +84,7 @@ function priceBands(fares: number[]) {
 }
 
 // Two-handle price slider (min and max), in the site's orange
-function DualRange({
+export function DualRange({
   min,
   max,
   step,
