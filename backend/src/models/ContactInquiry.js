@@ -14,6 +14,15 @@ const contactSchema = new mongoose.Schema(
     source: { type: String },
     state: { type: String },
     city: { type: String },
+    // Approximate location worked out from the visitor's IP on the server
+    // (utils/visitorLocation.js) — never taken from the request body.
+    ipLocation: {
+      type: new mongoose.Schema(
+        { city: String, region: String, country: String, lat: Number, lng: Number, source: String },
+        { _id: false }
+      ),
+      default: undefined,
+    },
   },
   { timestamps: true }
 );

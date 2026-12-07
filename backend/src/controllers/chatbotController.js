@@ -9,6 +9,7 @@ import KnowledgeBase from "../models/KnowledgeBase.js";
 import { extractIntent, INTENTS } from "../services/chatbotIntentService.js";
 import { processState, STATES } from "../services/chatbotStateService.js";
 import { syncKnowledgeBase } from "../services/chatbotSyncService.js";
+import { getVisitorLocation } from "../utils/visitorLocation.js";
 
 export const queryChatbot = async (req, res) => {
   try {
@@ -67,7 +68,10 @@ export const queryChatbot = async (req, res) => {
 
     // 3. Process State Machine
     if (session.currentState !== STATES.IDLE) {
-      const stateResult = await processState(session, message, entities, intent, { pageUrl });
+      // Approximate IP location, looked up only on the step that saves the lead
+      const ipLocation =
+        session.currentState === STATES.CONTACT_AWAITING_PHONE ? await getVisitorLocation(req) : null;
+      const stateResult = await processState(session, message, entities, intent, { pageUrl, ipLocation });
       responseText = stateResult.responseText;
       quickReplies = stateResult.quickReplies;
       if (stateResult.responseUrl) {

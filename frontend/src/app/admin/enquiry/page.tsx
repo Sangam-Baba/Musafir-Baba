@@ -42,6 +42,7 @@ interface Enquiry {
   source: string;
   state?: string;
   city?: string;
+  ipLocation?: { city?: string; region?: string; country?: string };
   createdAt: string;
 }
 interface QueryResponse {
@@ -76,6 +77,10 @@ function EnquiryPage() {
   }
   const enquiry = data?.data ?? [];
 
+  // "Lucknow, Uttar Pradesh, India" from the server's IP lookup ("" if none)
+  const ipLocationText = (enq: Enquiry) =>
+    [enq.ipLocation?.city, enq.ipLocation?.region, enq.ipLocation?.country].filter(Boolean).join(", ");
+
   const generateLeadId = (index: number) =>
     `MB-${String(index + 1).padStart(4, "0")}`;
   const totalEnquriy = enquiry.length;
@@ -88,6 +93,7 @@ function EnquiryPage() {
       message: enq.message,
       whatsapp: enq.whatsapp,
       source: enq.source,
+      ipLocation: ipLocationText(enq),
       createdAt: enq.createdAt,
     }));
     exportToCSV(formattedData, { fileName: "enquiries" });
@@ -105,6 +111,7 @@ function EnquiryPage() {
     message: b.message,
     state: b.state,
     city: b.city,
+    ipLocation: ipLocationText(b),
     whatsapp: `${b.whatsapp === true ? "Yes" : "No"}`,
     createdAt: b.createdAt.split("T")[0],
   }));
@@ -113,7 +120,7 @@ function EnquiryPage() {
   const visibleRows = rows.filter((r) => {
     if (typeFilter !== "all" && enquiryType(r) !== typeFilter) return false;
     if (!q) return true;
-    return [r.leadId, r.name, r.email, r.phone, r.message, r.city, r.state]
+    return [r.leadId, r.name, r.email, r.phone, r.message, r.city, r.state, r.ipLocation]
       .some((v) => (v ?? "").toString().toLowerCase().includes(q));
   });
 
