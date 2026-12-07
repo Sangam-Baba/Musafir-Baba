@@ -2,6 +2,7 @@ import { ContactEnquiry } from "../models/ContactInquiry.js";
 import sendEmail from "../services/email.service.js";
 import { EnquiryOtp } from "../models/OtpEnquiry.js";
 import { thankYouEnquirySubmit } from "../utils/thankYouEnquirySubmit.js";
+import { getVisitorLocation, formatVisitorLocation } from "../utils/visitorLocation.js";
 const createContact = async (req, res) => {
   try {
     const { name, phone } = req.body;
@@ -13,7 +14,11 @@ const createContact = async (req, res) => {
         .status(400)
         .json({ success: false, message: "All fields are required" });
     }
-    const contact = await ContactEnquiry.create({ ...req.body, name, phone });
+    // Approximate location from the visitor's IP (null if unknown). Set after
+    // the spread so a client can't supply its own value.
+    const ipLocation = (await getVisitorLocation(req)) || undefined;
+    const contact = await ContactEnquiry.create({ ...req.body, name, phone, ipLocation });
+    const ipLocationText = formatVisitorLocation(contact.ipLocation).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
     const subject = "New Contact Enquiry: " + name;
     const emailBody = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333333; line-height: 1.6;">
@@ -51,6 +56,10 @@ const createContact = async (req, res) => {
                 <td style="padding: 12px 0; border-bottom: 1px solid #f2f2f2; font-weight: 500; color: #888888;">Location</td>
                 <td style="padding: 12px 0; border-bottom: 1px solid #f2f2f2; color: #111111;">${[contact.city, contact.state].filter(Boolean).join(", ") || "N/A"}</td>
               </tr>
+              ${ipLocationText ? `<tr>
+                <td style="padding: 12px 0; border-bottom: 1px solid #f2f2f2; font-weight: 500; color: #888888;">Approx. location (from IP)</td>
+                <td style="padding: 12px 0; border-bottom: 1px solid #f2f2f2; color: #111111;">${ipLocationText}</td>
+              </tr>` : ""}
               <tr>
                 <td style="padding: 12px 0; border-bottom: 1px solid #f2f2f2; font-weight: 500; color: #888888;">Source</td>
                 <td style="padding: 12px 0; border-bottom: 1px solid #f2f2f2; color: #111111;">

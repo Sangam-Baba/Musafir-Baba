@@ -32,6 +32,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { FleetPage, FleetPanel, FleetPill, fleetTone } from "@/components/admin/fleet/FleetUI";
 import { AdminPageHeader } from "@/components/admin/AdminFormUI";
+import EnquiryHeatmap from "@/components/admin/EnquiryHeatmap";
 import { cn } from "@/lib/utils";
 import {
   Area,
@@ -820,6 +821,9 @@ function AdminDashBoard() {
           )}
         </FleetPanel>
       </div>
+
+      {/* Enquiry locations (self-contained; needs the enquiry permission, like /admin/enquiry) */}
+      {permissions.includes("enquiry") && <EnquiryHeatmap accessToken={accessToken} />}
 
       {/* Breakdowns */}
       {hasOverview && (

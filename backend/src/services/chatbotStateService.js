@@ -8,6 +8,8 @@ import { ContactEnquiry } from "../models/ContactInquiry.js";
 import KnowledgeBase from "../models/KnowledgeBase.js";
 import sendEmail from "./email.service.js";
 import { thankYouEnquirySubmit } from "../utils/thankYouEnquirySubmit.js";
+import { recommendPackages, parseRegion } from "./chatbotPackageRecommender.js";
+import { formatVisitorLocation } from "../utils/visitorLocation.js";
 
 // Define States
 const STATES = {
@@ -96,7 +98,12 @@ export const processState = async (session, message, entities, intent, meta = {}
     STATES.VISA_AWAITING_TOURIST_CONFIRM,
     STATES.VISA_AWAITING_TYPE,
     STATES.PKG_AWAITING_DESTINATION_CHOICE,
-    STATES.PKG_AWAITING_BUDGET
+    STATES.PKG_AWAITING_BUDGET,
+    // "Flexible / Not decided" / "Not decided yet" are these steps' own quick
+    // replies — a valid answer, not a reason to abandon the flow.
+    STATES.PKG_AWAITING_DATES,
+    STATES.VISA_AWAITING_DATES,
+    STATES.RENTAL_AWAITING_DATE,
   ];
 
   if (intent === "UNCERTAIN" && !excludedUncertainStates.includes(currentState)) {
@@ -211,7 +218,14 @@ export const processState = async (session, message, entities, intent, meta = {}
 
     case STATES.PKG_AWAITING_SUGGESTION:
     case STATES.PKG_AWAITING_DESTINATION_NAME:
-      context.destination = entities.destination || message;
+      // "Within India" / "International" / "Open to both" is a region, not a
+      // destination — saving it as the destination made the final package
+      // search look for "International" and return local packages.
+      if (currentState === STATES.PKG_AWAITING_SUGGESTION && !entities.destination && parseRegion(message)) {
+        context.region = message;
+      } else {
+        context.destination = entities.destination || message;
+      }
       session.currentState = STATES.PKG_AWAITING_BUDGET;
       responseText = "Good to know!\n\nWhat's your approximate budget per person?";
       quickReplies = ["Under ₹15,000", "₹15,000 – ₹30,000", "₹30,000 – ₹60,000", "Above ₹60,000", "Not sure yet"];
@@ -228,22 +242,30 @@ export const processState = async (session, message, entities, intent, meta = {}
       context.travelDate = message;
       isFlowComplete = true;
 
-      const pkgSearch = await KnowledgeBase.find(
-        { $text: { $search: `${context.destination} holiday package` }, category: "package" },
-        { score: { $meta: "textScore" } }
-      ).sort({ score: { $meta: "textScore" } }).limit(2);
+      // Filtered on destination / region, trip type and budget (see
+      // chatbotPackageRecommender.js).
+      let rec = { picks: [], withinBudget: true };
+      try {
+        rec = await recommendPackages(context);
+      } catch (err) {
+        console.error("Chatbot package recommendation failed", err);
+      }
 
-      if (pkgSearch.length > 0) {
-        responseText = `Based on what you've told me, here are our top picks for you:\n\n`;
-        pkgSearch.forEach((pkg, index) => {
-          const absoluteUrl = pkg.url ? (process.env.NEXT_PUBLIC_BASE_URL || "https://musafirbaba.com") + pkg.url : "";
-          responseText += absoluteUrl
-            ? `${index + 1}. ${pkg.title}\n${absoluteUrl}\n\n`
-            : `${index + 1}. ${pkg.title}\n\n`;
+      if (rec.picks.length > 0) {
+        responseText = rec.withinBudget
+          ? `Based on what you've told me, here are our top picks for you:\n\n`
+          : `We don't have a ready package within your budget (${context.budget}) right now. Here are the closest options:\n\n`;
+        rec.picks.forEach((pkg, index) => {
+          const price = pkg.price ? ` — from ₹${pkg.price.toLocaleString("en-IN")}` : "";
+          responseText += pkg.url
+            ? `${index + 1}. ${pkg.title}${price}\n${pkg.url}\n\n`
+            : `${index + 1}. ${pkg.title}${price}\n\n`;
         });
-        responseText += `I can also connect you with our team to customise one of these for you.`;
+        responseText += rec.withinBudget
+          ? `I can also connect you with our team to customise one of these for you.`
+          : `Our team can also customise a trip to fit your budget.`;
       } else {
-        responseText = `Awesome. I have noted your requirements for ${context.destination}. Our holiday experts will contact you with the best packages matching your budget.`;
+        responseText = `Awesome. I have noted your requirements for ${context.destination || "your trip"}. Our holiday experts will contact you with the best packages matching your budget.`;
       }
       // Continue straight into contact collection instead of leaving this as
       // an optional "Connect with team" click -- otherwise everything above
@@ -322,6 +344,7 @@ export const processState = async (session, message, entities, intent, meta = {}
         }
         if (context.tripType) leadMessage += `Trip Type: ${context.tripType}\n`;
         if (context.destination) leadMessage += `Destination: ${context.destination}\n`;
+        if (context.region) leadMessage += `Region: ${context.region}\n`;
         if (context.rentalType) leadMessage += `Rental: ${context.rentalType}\n`;
         if (context.location) leadMessage += `Location: ${context.location}\n`;
         if (context.date) leadMessage += `Date: ${context.date}\n`;
@@ -337,7 +360,9 @@ export const processState = async (session, message, entities, intent, meta = {}
           phone: context.phone,
           message: leadMessage,
           source: context.pageUrl ? `Chatbot - ${context.pageUrl}` : "Chatbot",
+          ipLocation: meta.ipLocation || undefined,
         });
+        const ipLocationText = formatVisitorLocation(contact.ipLocation);
 
         // Send Email to Admin
         const subject = "New Contact Enquiry: " + context.name;
@@ -372,6 +397,10 @@ export const processState = async (session, message, entities, intent, meta = {}
                       Chatbot${context.pageUrl ? ` &middot; <a href="${escapeHtml(context.pageUrl)}" style="color: #FE5300; text-decoration: underline;">${escapeHtml(context.pageUrl)}</a>` : ""}
                     </td>
                   </tr>
+                  ${ipLocationText ? `<tr>
+                    <td style="padding: 12px 0; border-bottom: 1px solid #f2f2f2; font-weight: 500; color: #888888;">Approx. location (from IP)</td>
+                    <td style="padding: 12px 0; border-bottom: 1px solid #f2f2f2; color: #111111;">${escapeHtml(ipLocationText)}</td>
+                  </tr>` : ""}
                 </tbody>
               </table>
               
