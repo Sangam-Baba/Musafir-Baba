@@ -5,7 +5,8 @@ import PackageCard from "@/components/custom/PackageCard";
 import { Package } from "./[categorySlug]/PackageSlugClient";
 import { notFound } from "next/navigation";
 import { Category } from "./page";
-import { FilterSection, RangeField } from "@/components/custom/DestinationPackagesClient";
+import { FilterSection, RangeField, SubCheck, subOptionClass } from "@/components/custom/DestinationPackagesClient";
+import { DualRange, inBand, priceBands } from "@/components/rental-special/CabSearchFilters";
 import CategoryPillsNav from "@/components/custom/CategoryPillsNav";
 
 import {
@@ -53,6 +54,10 @@ export default function MixedPackagesClient({
     sort: "",
     price: initialPrice || 500000,
     duration: initialDuration || 25,
+    // Budget: same controls as the category pages (PackageSlugClient)
+    minPrice: 0, // budget slider, 0 = no lower limit
+    maxPrice: 0, // budget slider, 0 = no upper limit
+    bands: [] as string[], // budget price bands "lo:hi", empty = all
   });
   const [filteredPkgs, setFilteredPkgs] = useState<CombinedInterface[]>(
     data ?? [],
@@ -75,7 +80,12 @@ export default function MixedPackagesClient({
             filter.category.toLowerCase()
           : true;
 
-        const matchesPrice = (pkg.price ?? 0) <= filter.price;
+        const p = pkg.price ?? 0;
+        const matchesPrice =
+          p <= filter.price &&
+          (!filter.minPrice || p >= filter.minPrice) &&
+          (!filter.maxPrice || p <= filter.maxPrice) &&
+          (!filter.bands.length || filter.bands.some((b) => inBand(p, b)));
 
         const matchesDuration = pkg.duration?.days <= filter.duration;
 
@@ -118,6 +128,22 @@ export default function MixedPackagesClient({
 
   if (data?.length === 0) return notFound();
 
+  // Pills filter in place on this page; ?category= is kept in sync (the
+  // page already reads it on load) so reload/share keeps the selection.
+  // replaceState: no reload, no scroll, no extra history entries.
+  const syncCategoryParam = (slug: string) => {
+    const url = new URL(window.location.href);
+    if (slug) url.searchParams.set("category", slug);
+    else url.searchParams.delete("category");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  };
+  const selectCategory = (slug: string) => {
+    // The budget range/brackets follow the category, so a budget picked for
+    // the previous category is cleared; search, duration and sort are kept.
+    setFilter((prev) => ({ ...prev, category: slug, minPrice: 0, maxPrice: 0, bands: [] }));
+    syncCategoryParam(slug);
+  };
+
   // Same reset as before
   const resetFilters = () => {
     const reset = {
@@ -126,15 +152,39 @@ export default function MixedPackagesClient({
       sort: "",
       price: 500000,
       duration: 25,
+      minPrice: 0,
+      maxPrice: 0,
+      bands: [] as string[],
     };
     setFilter(reset);
     setFilteredPkgs(data);
+    syncCategoryParam("");
   };
   const isFiltered =
     filter.search !== "" ||
     filter.category !== "" ||
     filter.price !== 500000 ||
-    filter.duration !== 25;
+    filter.duration !== 25 ||
+    !!filter.minPrice ||
+    !!filter.maxPrice ||
+    filter.bands.length > 0;
+
+  // Budget: range of the prices in the selected category (all packages when
+  // none), within the same ₹5L cap as before. Same maths as the category
+  // pages so both look and behave alike.
+  const scoped = filter.category
+    ? (data ?? []).filter((pkg) => pkg.mainCategory?.slug?.toLowerCase() === filter.category.toLowerCase())
+    : (data ?? []);
+  const prices = scoped.map((pkg) => pkg.price ?? 0).filter((q) => q <= 500000);
+  const priceStep = prices.length && Math.max(...prices) - Math.min(...prices) > 50000 ? 1000 : 100;
+  const lowEnd = prices.length ? Math.floor(Math.min(...prices) / priceStep) * priceStep : 0;
+  const highEnd = prices.length ? Math.ceil(Math.max(...prices) / priceStep) * priceStep : 0;
+  const lowVal = filter.minPrice && filter.minPrice > lowEnd ? Math.min(filter.minPrice, highEnd) : lowEnd;
+  const highVal = filter.maxPrice && filter.maxPrice < highEnd ? Math.max(filter.maxPrice, lowEnd) : highEnd;
+  const bands = priceBands(prices, "spread");
+  const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
+  const toggleBand = (k: string) =>
+    setFilter((prev) => ({ ...prev, bands: prev.bands.includes(k) ? prev.bands.filter((x) => x !== k) : [...prev.bands, k] }));
 
   const panel = (
     <div className="divide-y divide-slate-100">
@@ -152,18 +202,41 @@ export default function MixedPackagesClient({
         </div>
       </FilterSection>
 
-      <FilterSection title="Budget" icon={IndianRupee}>
-        <RangeField
-          value={filter.price}
-          min={100}
-          max={500000}
-          onChange={(v) => setFilter((prev) => ({ ...prev, price: v }))}
-          display={`Up to ₹${filter.price.toLocaleString()}`}
-          suffix="/ person"
-          minLabel="₹100"
-          maxLabel="₹5L"
-        />
-      </FilterSection>
+      {highEnd > lowEnd && (
+        <FilterSection title="Budget" icon={IndianRupee}>
+          <p className="mb-2 text-sm font-semibold text-slate-900">
+            {inr(lowVal)} – {inr(highVal)}
+            <span className="ml-1 font-normal text-slate-500">/ person</span>
+          </p>
+          <DualRange
+            min={lowEnd}
+            max={highEnd}
+            step={priceStep}
+            low={lowVal}
+            high={highVal}
+            // a handle at its end = no limit on that side
+            onChange={(l, h) => setFilter((prev) => ({ ...prev, minPrice: l <= lowEnd ? 0 : l, maxPrice: h >= highEnd ? 0 : h }))}
+          />
+          <div className="mt-1 flex justify-between text-[11px] text-slate-400">
+            <span>{inr(lowEnd)}</span>
+            <span>{inr(highEnd)}</span>
+          </div>
+          {bands.length > 1 && (
+            <div className="mt-3 space-y-1">
+              {bands.map((b) => {
+                const on = filter.bands.includes(b.key);
+                return (
+                  <button key={b.key} type="button" role="checkbox" aria-checked={on} className={subOptionClass(on)} onClick={() => toggleBand(b.key)}>
+                    <SubCheck active={on} />
+                    <span className="min-w-0 flex-1">{b.label}</span>
+                    <span className={`text-xs tabular-nums ${on ? "text-[#FE5300]" : "text-slate-400"}`}>({b.count})</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </FilterSection>
+      )}
 
       <FilterSection title="Duration" icon={Clock}>
         <RangeField
@@ -183,7 +256,10 @@ export default function MixedPackagesClient({
     <section className="w-full md:max-w-7xl mx-auto px-4 md:px-6 lg:px-8 my-10">
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
         {/* Sidebar (desktop) */}
-        <aside className="hidden lg:block w-[272px] shrink-0 lg:sticky lg:top-28">
+        {/* mt-2 = the pill row's top padding, so the card lines up with the
+            pills; top-24 = sticky header (73px) + gap, so it stops exactly
+            where the pills are when it starts sticking */}
+        <aside className="hidden lg:block w-[272px] shrink-0 lg:mt-2 lg:sticky lg:top-24">
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_4px_20px_rgb(0,0,0,0.04)]">
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
               <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
@@ -211,7 +287,7 @@ export default function MixedPackagesClient({
             categories={categoryPills}
             activeSlug={filter.category}
             totalCount={data?.length ?? 0}
-            onAllClick={() => setFilter((prev) => ({ ...prev, category: "" }))}
+            onSelect={selectCategory}
           />
 
           <div className="mt-2 flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">

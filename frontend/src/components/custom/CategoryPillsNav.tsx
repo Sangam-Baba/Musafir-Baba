@@ -19,6 +19,7 @@ export default function CategoryPillsNav({
   activeSlug = "",
   totalCount,
   onAllClick,
+  onSelect,
 }: {
   categories: CategoryPillItem[];
   // "" = All Packages
@@ -27,6 +28,11 @@ export default function CategoryPillsNav({
   // Extra handler for the "All Packages" pill (used on /holidays to clear
   // its local category filter as well)
   onAllClick?: () => void;
+  // When given, a plain click filters in place (onSelect(slug), "" = All)
+  // instead of navigating. Pills stay real links, so crawlers still follow
+  // them and Cmd/Ctrl/middle-click still opens the category page. Only
+  // /holidays passes this; category pages keep navigating.
+  onSelect?: (slug: string) => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [canLeft, setCanLeft] = useState(false);
@@ -78,6 +84,7 @@ export default function CategoryPillsNav({
           count={totalCount}
           active={active === ""}
           onClick={onAllClick}
+          onSelect={onSelect ? () => onSelect("") : undefined}
         />
         {categories.map((cat) => (
           <NavPill
@@ -86,6 +93,7 @@ export default function CategoryPillsNav({
             label={cat.name}
             count={cat.count}
             active={active === cat.slug?.toLowerCase()}
+            onSelect={onSelect ? () => onSelect(cat.slug) : undefined}
           />
         ))}
       </div>
@@ -135,17 +143,26 @@ function NavPill({
   count,
   active,
   onClick,
+  onSelect,
 }: {
   href: string;
   label: string;
   count?: number;
   active?: boolean;
   onClick?: () => void;
+  onSelect?: () => void;
 }) {
   return (
     <Link
       href={href}
-      onClick={onClick}
+      onClick={(e) => {
+        onClick?.();
+        if (!onSelect) return;
+        // Let new-tab / new-window clicks behave like a normal link
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        e.preventDefault();
+        onSelect();
+      }}
       aria-current={active ? "page" : undefined}
       className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition-all duration-200 ${
         active

@@ -8,8 +8,9 @@ import { Button } from "../ui/button";
 import Link from "next/link";
 import { PAY_NOW_URL } from "@/config/payments";
 import { AccountIcon } from "./AccountIcon";
+import type { NavItemView } from "@/lib/navMenu/types";
 
-export default function Sidebar() {
+export default function Sidebar({ navItems }: { navItems: NavItemView[] }) {
   const { toggleSidebar, closeSidebar } = useUIStore();
 
   // close on Escape and lock body scroll while sidebar open
@@ -58,7 +59,7 @@ export default function Sidebar() {
         </div>
 
         <nav className="px-4 py-2">
-          <Navbar onClose={closeSidebar} mobile />
+          <Navbar items={navItems} onClose={closeSidebar} mobile />
         </nav>
         <Button
           asChild
