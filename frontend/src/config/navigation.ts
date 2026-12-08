@@ -33,6 +33,7 @@ import {
   Banknote,
   Gift,
   FlaskConical,
+  PanelTop,
 } from "lucide-react";
 import { MdDashboardCustomize } from "react-icons/md";
 import { FaHome, FaCog, FaBox } from "react-icons/fa";
@@ -126,6 +127,12 @@ export const NAV_GROUPS = [
         href: "/admin/footer",
         icon: ListChecks,
         permission: "footer",
+      },
+      {
+        label: "Navbar Menu",
+        href: "/admin/nav-menu",
+        icon: PanelTop,
+        permission: "nav-menu",
       },
     ],
   },

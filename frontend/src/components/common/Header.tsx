@@ -2,6 +2,7 @@
 import React from "react";
 import { usePathname } from "next/navigation";
 import { Navbar } from "./Navbar";
+import type { NavItemView } from "@/lib/navMenu/types";
 import { useUIStore } from "@/store/useUIStore";
 import { AccountIcon } from "../custom/AccountIcon";
 import dynamic from "next/dynamic";
@@ -68,7 +69,7 @@ function isStickyHeaderRoute(pathname: string | null): boolean {
   }
 }
 
-export default function Header() {
+export default function Header({ navItems }: { navItems: NavItemView[] }) {
   const { sidebarOpen, toggleSidebar } = useUIStore();
   const [isSearchOpen, setIsSearchOpen] = React.useState(false);
 
@@ -125,7 +126,7 @@ export default function Header() {
     >
       {overlay ? (
         /* ===== SINGLE-ROW TRANSPARENT NAV (homepage hero only) ===== */
-        <div className="w-full flex items-center justify-start md:justify-between px-4 md:px-10 py-3">
+        <div className="relative w-full flex items-center justify-start md:justify-between px-4 md:px-10 py-3">
           {/* Mobile menu */}
           <button
             aria-label="Open menu"
@@ -150,7 +151,7 @@ export default function Header() {
 
           {/* NAVBAR (desktop only) */}
           <nav className="hidden md:flex flex-1 justify-center self-stretch mx-6">
-            <Navbar variant="dark" />
+            <Navbar items={navItems} variant="dark" />
           </nav>
 
           {/* Call + WhatsApp */}
@@ -225,7 +226,7 @@ export default function Header() {
           </div>
 
           {/* ===== MAIN NAVIGATION BAR ===== */}
-          <div className="w-full bg-white flex items-center justify-between md:px-10 px-4 py-2 md:py-0">
+          <div className="relative w-full bg-white flex items-center justify-between md:px-10 px-4 py-2 md:py-0">
             <div className="flex md:justify-between items-center w-full md:gap-4 lg:gap-8">
               {/* Mobile menu */}
               <button
@@ -250,7 +251,7 @@ export default function Header() {
 
               {/* NAVBAR (desktop only) */}
               <nav className="hidden md:flex md:flex-1 md:justify-center self-stretch">
-                <Navbar variant="light" />
+                <Navbar items={navItems} variant="light" />
               </nav>
 
               {/* Right side search */}
@@ -280,7 +281,7 @@ export default function Header() {
         </>
       )}
 
-      {sidebarOpen && <Sidebar />}
+      {sidebarOpen && <Sidebar navItems={navItems} />}
 
       {/* SEARCH POPUP MODAL */}
       {isSearchOpen && (

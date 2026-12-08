@@ -65,13 +65,16 @@ import { QueryDailogBox } from "@/components/common/QueryDailogBox";
 import PlanMyTrip from "@/components/common/Plan-My-Trip";
 import GTMInjector from "@/components/common/GTMInjector";
 import FloatingButton from "@/components/chatbot/FloatingButton";
+import { getNavMenu } from "@/lib/navMenu/getNavMenu";
 
 
-export default function UserLayout({
+export default async function UserLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Cached fetch (ISR-friendly) — see src/lib/navMenu/getNavMenu.tsx
+  const navItems = await getNavMenu();
   return (
     <>
       {/* GTM: dns-prefetch only (not preconnect) to avoid blocking */}
@@ -81,7 +84,7 @@ export default function UserLayout({
       {/* Google Tag Manager (Loaded on interaction) */}
       <GTMInjector />
       <RootProvider>
-        <Header />
+        <Header navItems={navItems} />
         <main className="flex-grow">
           {children}
         </main>

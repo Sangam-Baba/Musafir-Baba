@@ -13,6 +13,7 @@ const ROUTE_PERMISSION_MAP = {
   "/api/contact": "enquiry",
   "/api/news": "news",
   "/api/footer": "footer",
+  "/api/nav-menu": "nav-menu",
   "/api/visa-application": "visa-application",
   "/api/visa": "visa",
   "/api/webpage": "webpage",
