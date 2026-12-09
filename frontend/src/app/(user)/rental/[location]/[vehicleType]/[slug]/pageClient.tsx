@@ -31,6 +31,8 @@ import VisaAtAGlance from "@/components/custom/VisaAtAGlance";
 import { IVehicleUserData } from "./page";
 import { rentalVehiclePath } from "@/lib/rentalUrl";
 import { VehicleTabConfigItem, resolveVehicleTabsConfig } from "@/lib/vehicleTabs";
+import JsonLd from "@/components/common/JsonLd";
+import { getFAQSchema } from "@/lib/schema/faq.schema";
 type TabKey = "description" | "features" | "includeexclude" | "availablefor" | "rentaloptions" | "relatedvehicles" | "whychooseus" | "howbookingworks" | `custom-${string}`;
 
 interface FormData {
@@ -267,6 +269,10 @@ export default function RentalPageClient({
   const sectionStyle = (key: string): React.CSSProperties | undefined =>
     tabsCustomised ? { order: resolvedTabs.findIndex((e) => e.key === key) * 2 } : undefined;
   const sectionHidden = (key: string) => tabsCustomised && !!tabEntry(key)?.hidden;
+  // Admin FAQs for the FAQPage JSON-LD (complete pairs only, as in <PageFaqs>)
+  const vehicleFaqItems = (vehicle?.faqs ?? [])
+    .filter((f) => f?.question?.trim() && f?.answer?.trim())
+    .map((f) => ({ question: f.question.trim(), answer: f.answer.trim() }));
   const sectionTitle = (key: string, fallback: string) =>
     (tabsCustomised && tabEntry(key)?.sectionTitle?.trim()) || fallback;
   const customTabSections = resolvedTabs.filter((e) => e.type === "custom" && !e.hidden && hasContent(e.content));
@@ -549,6 +555,10 @@ export default function RentalPageClient({
                     </AccordionItem>
                   ))}
                   </Accordion>
+                  {/* FAQPage JSON-LD for the admin FAQs shown above — same rule
+                      as <PageFaqs>: only complete question/answer pairs, and
+                      only while this section is visible */}
+                  <JsonLd data={vehicleFaqItems.length ? getFAQSchema(vehicleFaqItems) : null} />
               </div>
               )}
 

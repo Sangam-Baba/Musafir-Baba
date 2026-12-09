@@ -3,6 +3,8 @@ import Hero from "@/components/custom/Hero";
 import RentalsClient from "./RentalsClient";
 import { Metadata } from "next";
 import ReadMore from "@/components/common/ReadMore";
+import JsonLd from "@/components/common/JsonLd";
+import { rentalBreadcrumbSchema, rentalItemListSchema } from "@/lib/schema/rental.schema";
 
 export const metadata: Metadata = {
   title: "Car & Bike Rentals - Affordable Self Drive & Chauffeur Rental Vehicles",
@@ -209,6 +211,10 @@ async function page({
         initialSeats={initialSeats}
         initialPrice={initialPrice}
       />
+
+      {/* JSON-LD (structured data only, nothing visible) */}
+      <JsonLd data={rentalBreadcrumbSchema([{ name: "Rental Services" }], "/rental")} />
+      <JsonLd data={rentalItemListSchema("Rental Vehicles", "/rental", vehicles ?? [])} />
     </div>
   );
 }

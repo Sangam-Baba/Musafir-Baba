@@ -3,6 +3,8 @@ import RentalPageClient from "./pageClient";
 import { rentalLocationSlug, rentalTypeSlug, rentalVehiclePath } from "@/lib/rentalUrl";
 import { getSpecialRentalPage, specialRentalMetadata } from "@/lib/rentalSpecial";
 import SpecialRentalPage from "@/components/rental-special/SpecialRentalPage";
+import JsonLd from "@/components/common/JsonLd";
+import { rentalBreadcrumbSchema, rentalVehicleSchema } from "@/lib/schema/rental.schema";
 
 export interface IVehicleUserData {
   _id: string;
@@ -140,7 +142,24 @@ async function page({ params }: { params: Promise<{ location: string, vehicleTyp
   const relatedVehicles = await getRelatedVehicles(slug, location);
 
   return (
-    <RentalPageClient vehicle={vehicle} relatedVehicles={relatedVehicles} />
+    <>
+      <RentalPageClient vehicle={vehicle} relatedVehicles={relatedVehicles} />
+
+      {/* JSON-LD (structured data only, nothing visible). Admin FAQs get
+          their FAQPage schema inside the FAQ section in pageClient. */}
+      <JsonLd
+        data={rentalBreadcrumbSchema(
+          [
+            { name: "Rental", path: "/rental" },
+            { name: vehicle.location?.name || location, path: `/rental/${location}` },
+            { name: vehicle.vehicleType || vehicleType, path: `/rental/${location}/${vehicleType}` },
+            { name: vehicle.title || vehicle.vehicleName },
+          ],
+          rentalVehiclePath(vehicle),
+        )}
+      />
+      <JsonLd data={rentalVehicleSchema(vehicle)} />
+    </>
   );
 }
 

@@ -9,6 +9,8 @@ import {
   type SpecialRentalPageData,
 } from "@/lib/rentalSpecial";
 import SpecialRentalBody from "./SpecialRentalBody";
+import JsonLd from "@/components/common/JsonLd";
+import { rentalBreadcrumbSchema, rentalSpecialServiceSchema, type RentalCrumb } from "@/lib/schema/rental.schema";
 
 // Layout of /rental/{special-type}[/{slug}]: a short banner, the ride search
 // with the price table (default route priced on the server, see
@@ -26,6 +28,20 @@ export default async function SpecialRentalPage({ page }: { page: SpecialRentalP
     sub && page.slug ? getSpecialRentalPage(page.specialType.slug, sub.slug) : null,
   ]);
 
+  // JSON-LD only: same crumbs as the visible SpecialRentalBreadcrumb
+  // (Home › Rental › type › [sub] › [page]); links only where it links
+  const pagePath = specialRentalPath(page);
+  const heading = specialRentalHeading(page);
+  const pageTitle = page.slug
+    ? page.title || page.slug.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")
+    : undefined;
+  const crumbs: RentalCrumb[] = [
+    { name: "Rental", path: "/rental" },
+    { name: page.specialType.name, path: pageTitle || sub ? (landing ? specialRentalPath(landing) : undefined) : undefined },
+    ...(sub ? [{ name: sub.name, path: pageTitle ? (subLanding ? specialRentalPath(subLanding) : undefined) : undefined }] : []),
+    ...(pageTitle ? [{ name: pageTitle }] : []),
+  ];
+
   return (
     <main>
       <Hero
@@ -41,6 +57,10 @@ export default async function SpecialRentalPage({ page }: { page: SpecialRentalP
         subHref={subLanding ? specialRentalPath(subLanding) : undefined}
       />
       <PageFaqs faqs={page.faqs} subtitle="Find quick answers to your cab and car rental queries." />
+
+      {/* JSON-LD (structured data only, nothing visible; FAQs above unchanged) */}
+      <JsonLd data={rentalBreadcrumbSchema(crumbs, pagePath)} />
+      <JsonLd data={rentalSpecialServiceSchema(page, pagePath, heading)} />
     </main>
   );
 }

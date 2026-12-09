@@ -6,6 +6,8 @@ import { notFound } from "next/navigation";
 import ReadMore from "@/components/common/ReadMore";
 import { getSpecialRentalPage, specialRentalMetadata } from "@/lib/rentalSpecial";
 import SpecialRentalPage from "@/components/rental-special/SpecialRentalPage";
+import JsonLd from "@/components/common/JsonLd";
+import { filterListedVehicles, rentalBreadcrumbSchema, rentalItemListSchema } from "@/lib/schema/rental.schema";
 
 // /rental/{segment} serves two kinds of page:
 //   1. /rental/{type}      e.g. /rental/car   — checked FIRST, rendered exactly
@@ -136,6 +138,16 @@ export default async function RentalSegmentPage({ params }: { params: Promise<{ 
         </div>
 
         <RentalsClient vehicles={vehicles} initialVehicleType={typeData.name.toLowerCase()} />
+
+        {/* JSON-LD (structured data only, nothing visible) */}
+        <JsonLd data={rentalBreadcrumbSchema([{ name: "Rental", path: "/rental" }, { name: typeData.name }], `/rental/${segment}`)} />
+        <JsonLd
+          data={rentalItemListSchema(
+            `${typeData.name} Rentals`,
+            `/rental/${segment}`,
+            filterListedVehicles(vehicles, { type: typeData.name }),
+          )}
+        />
       </main>
     );
   }
@@ -160,6 +172,16 @@ export default async function RentalSegmentPage({ params }: { params: Promise<{ 
       </div>
 
       <RentalsClient vehicles={vehicles} initialLocationId={destData._id} />
+
+      {/* JSON-LD (structured data only, nothing visible) */}
+      <JsonLd data={rentalBreadcrumbSchema([{ name: "Rental", path: "/rental" }, { name: destData.name }], `/rental/${segment}`)} />
+      <JsonLd
+        data={rentalItemListSchema(
+          `Rentals in ${destData.name}`,
+          `/rental/${segment}`,
+          filterListedVehicles(vehicles, { locationId: destData._id }),
+        )}
+      />
     </main>
   );
 }

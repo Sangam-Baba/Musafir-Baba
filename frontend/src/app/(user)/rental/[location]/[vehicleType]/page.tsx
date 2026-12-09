@@ -7,6 +7,8 @@ import ReadMore from "@/components/common/ReadMore";
 import PageFaqs from "@/components/common/PageFaqs";
 import { getSpecialRentalPage, specialRentalMetadata } from "@/lib/rentalSpecial";
 import SpecialRentalPage from "@/components/rental-special/SpecialRentalPage";
+import JsonLd from "@/components/common/JsonLd";
+import { filterListedVehicles, rentalBreadcrumbSchema, rentalItemListSchema } from "@/lib/schema/rental.schema";
 
 // /rental/{location}/{type} — e.g. /rental/delhi/car.
 // The old order, /rental/{type}/{location} (e.g. /rental/car/delhi), is
@@ -194,6 +196,25 @@ export default async function DestinationPage({ params }: { params: Promise<{ lo
       />
 
       <PageFaqs faqs={cityPage?.faqs} subtitle="Find quick answers to your cab and car rental queries." />
+
+      {/* JSON-LD (structured data only, nothing visible; FAQs above unchanged) */}
+      <JsonLd
+        data={rentalBreadcrumbSchema(
+          [
+            { name: "Rental", path: "/rental" },
+            { name: destData.name, path: `/rental/${location}` },
+            { name: typeData.name },
+          ],
+          `/rental/${location}/${vehicleType}`,
+        )}
+      />
+      <JsonLd
+        data={rentalItemListSchema(
+          cityPage?.title || autoHeading(typeData.name, destData.name),
+          `/rental/${location}/${vehicleType}`,
+          filterListedVehicles(vehicles, { type: typeData.name, locationId: destData._id }),
+        )}
+      />
     </main>
   );
 }
