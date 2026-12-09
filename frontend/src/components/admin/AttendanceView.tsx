@@ -7,6 +7,7 @@ import { secureAdminFetch } from "@/lib/secureAdminFetch";
 import { toast } from "sonner";
 import { MapPin, Clock, Coffee, CheckCircle2, PlayCircle, StopCircle, LogOut } from "lucide-react";
 import { getAttendanceStatus } from "@/lib/attendanceUtils";
+import { halfDayEndTime, isHalfDaySaturday, istDateStr } from "@/lib/halfDaySaturday";
 import { CameraModal } from "./CameraModal";
 import {
   Table,
@@ -238,9 +239,20 @@ export default function AttendanceView() {
               <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${statusInfo.color}`}>
                 {statusInfo.label}
               </span>
+              {/* 2nd / 4th Saturday: label only, attendance rules unchanged */}
+              {isHalfDaySaturday(istDateStr(currentTime)) && (
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border bg-amber-50 text-amber-700 border-amber-200">
+                  Half-day Saturday
+                </span>
+              )}
             </div>
             <span className="text-[12px] font-semibold text-slate-500">
-              {shift && <span className="mr-3 text-slate-400">{shift.name} · {shift.startTime}–{shift.endTime}</span>}
+              {shift && (
+                <span className="mr-3 text-slate-400">
+                  {shift.name} · {shift.startTime}–
+                  {isHalfDaySaturday(istDateStr(currentTime)) ? halfDayEndTime(shift.startTime, shift.endTime) : shift.endTime}
+                </span>
+              )}
               {currentTime.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
             </span>
           </CardTitle>
