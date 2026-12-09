@@ -9,6 +9,7 @@ import { getBreadcrumbSchema } from "@/lib/schema/breadcrumb.schema";
 import { getCollectionSchema } from "@/lib/schema/collection.schema";
 import ReadMore from "@/components/common/ReadMore";
 import { resolveSocialMetadata } from "@/lib/seo/social/resolveSocialMetadata";
+import { slimListingPackage } from "@/lib/holidays/slimListingPackage";
 
 const DEFAULT_HERO_TITLE = "Holidays";
 const DEFAULT_HERO_IMAGE = "/newiamges/holidaybanner.avif";
@@ -304,8 +305,15 @@ export default async function PackagesPage({
         <ReadMore content={content} />
       </div>
       <MixedPackagesClient
-        data={totalPkgs}
-        category={totalCategory}
+        // Only the fields the listing UI reads (keeps HTML under 2 MB)
+        data={totalPkgs.map(slimListingPackage)}
+        category={totalCategory.map((cat) => ({
+          _id: cat._id,
+          name: cat.name,
+          slug: cat.slug,
+          coverImage: cat.coverImage,
+          description: cat.description,
+        }))}
         initialSearch={initialSearch}
         initialCategory={initialCategory}
         initialPrice={initialPrice}

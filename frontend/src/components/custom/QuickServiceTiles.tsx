@@ -14,7 +14,8 @@ const TILES = [
   { lead: "I want a", label: "Holiday", href: "/holidays", emoji: "🏝️" },
   { lead: "I need a", label: "Visa", href: "/visa", emoji: "🛂" },
   { lead: "Rent a", label: "Vehicle", href: "/rental", emoji: "🚗" },
-  { lead: "Book", label: "Flights", href: "/flights", emoji: "✈️" },
+  // Final URL directly: /flights is a 308 redirect to this page (next.config.ts)
+  { lead: "Book", label: "Flights", href: "/bookings/flight-tickets", emoji: "✈️" },
   { lead: "Find", label: "Hotels", href: "/hotels", emoji: "🏨" },
   { lead: "Religious", label: "Tours", href: "/holidays/religious-tours", emoji: "🛕" },
 ];
