@@ -10,6 +10,7 @@ import { getBreadcrumbSchema } from "@/lib/schema/breadcrumb.schema";
 import { getCollectionSchema } from "@/lib/schema/collection.schema";
 import ReadMore from "@/components/common/ReadMore";
 import { apiTimeoutSignal } from "@/lib/apiTimeout";
+import { slimListingPackage } from "@/lib/holidays/slimListingPackage";
 
 interface Props {
   params: Promise<{ categorySlug: string }>;
@@ -193,7 +194,8 @@ export default async function Page({
         </div>
       )}
       <GroupPkgClient
-        packagesData={packages}
+        // Only the fields the listing UI reads (keeps HTML under 2 MB)
+        packagesData={packages.map(slimListingPackage)}
         categoryNav={<HolidayCategoryNav activeSlug={categorySlug} />}
       />
 

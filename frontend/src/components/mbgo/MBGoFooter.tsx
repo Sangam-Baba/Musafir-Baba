@@ -25,7 +25,7 @@ const SUPPORT = [
   { label: "Help Center", href: "/contact-us" },
   { label: "Terms & Conditions", href: "/terms-and-conditions" },
   { label: "Privacy Policy", href: "/privacy-policy" },
-  { label: "Cancellation Policy", href: "/cancellation-and-refund" },
+  { label: "Cancellation Policy", href: "/cancellation-refund-policy" },
 ];
 
 export default function MBGoFooter() {

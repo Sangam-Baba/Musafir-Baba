@@ -365,12 +365,14 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/honeymoon-packages",
-        destination: "/holidays/honeymoon-package",
+        // Straight to the final page (was a 2-hop chain via /holidays/honeymoon-package)
+        destination: "/holidays/honeymoon-packages",
         permanent: true,
       },
       {
         source: "/customised-tour-packages",
-        destination: "/holidays/customized-tour-package",
+        // Was /holidays/customized-tour-package (404)
+        destination: "/holidays/customised-tour-packages",
         permanent: true,
       },
       // {
@@ -380,12 +382,14 @@ const nextConfig: NextConfig = {
       // },
       {
         source: "/solo-trip",
-        destination: "/holidays/solo-tour-packages",
+        // Was /holidays/solo-tour-packages (404)
+        destination: "/holidays/solo-trip-packages",
         permanent: true,
       },
       {
         source: "/weekend-getaways",
-        destination: "/holidays/weekend-getaway",
+        // Straight to the final page (was a 2-hop chain via /holidays/weekend-getaway)
+        destination: "/holidays/weekend-getaways",
         permanent: true,
       },
       {
@@ -395,7 +399,8 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/corporate-tour-packages",
-        destination: "/holidays/corporate-tour-package",
+        // Was /holidays/corporate-tour-package (404)
+        destination: "/holidays/corporate-tour-packages",
         permanent: true,
       },
       {
@@ -405,7 +410,8 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/delhi-darshan",
-        destination: "/customized-tour-package/delhi-tour-packages",
+        // Straight to the final page (was a 2-hop chain via /customized-tour-package/delhi-tour-packages)
+        destination: "/holidays/customised-tour-packages/delhi",
         permanent: true,
       },
       {
