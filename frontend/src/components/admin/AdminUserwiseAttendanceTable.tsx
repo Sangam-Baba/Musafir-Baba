@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { secureAdminFetch } from "@/lib/secureAdminFetch";
 import { getAttendanceStatus } from "@/lib/attendanceUtils";
+import { isHalfDaySaturday, istDateStr } from "@/lib/halfDaySaturday";
 import {
   Table,
   TableBody,
@@ -262,6 +263,10 @@ export default function AdminUserwiseAttendanceTable() {
                   <TableRow key={record._id} className="hover:bg-slate-50/80 transition-all duration-300 group cursor-default border-slate-100">
                     <TableCell className="py-2">
                       <div className="text-[13px] font-semibold text-slate-700 group-hover:translate-x-[1px] transition-transform duration-300">{formatDate(record.date)}</div>
+                      {/* 2nd / 4th Saturday: label only (not on public holidays), rules unchanged */}
+                      {record.attendanceStatus !== "Holiday" && isHalfDaySaturday(istDateStr(record.date)) && (
+                        <span className="mt-0.5 inline-block text-[9px] font-bold uppercase tracking-wider text-amber-700">Half-day Saturday</span>
+                      )}
                     </TableCell>
                     <TableCell className="py-2">
                       {(() => {
