@@ -345,7 +345,7 @@ export function Navbar({
                         className={`grid gap-x-7 gap-y-5 ${link.columns.length > 1 ? "grid-cols-2" : "grid-cols-1"} ${LG_COLS[link.columns.length] ?? "lg:grid-cols-4"}`}
                       >
                         {link.columns.map((col, ci) => (
-                          <div key={ci} className="w-52 min-w-0">
+                          <div key={ci} className={`${link.columns.length >= 4 ? "w-52" : link.columns.length === 3 ? "w-52 xl:w-60" : "w-60"} min-w-0`}>
                             {col.heading && (
                               <p className="mb-2 px-2 text-[11px] font-bold uppercase tracking-[0.08em] text-gray-400">
                                 {col.heading}
@@ -366,7 +366,8 @@ export function Navbar({
                                     )}
                                     <span className="min-w-0 flex flex-col">
                                       <span className="flex items-center text-[13.5px] font-medium leading-5">
-                                        <span className="truncate">{item.label}</span>
+                                        {/* Wrap instead of truncating so long package names stay readable */}
+                                        <span className="break-words">{item.label}</span>
                                         {item.badge && <Badge text={item.badge} />}
                                       </span>
                                       {item.description && (
@@ -415,7 +416,7 @@ export function Navbar({
                     </div>
 
                     {link.viewAll && (
-                      <div className="border-t border-gray-100 bg-gray-50/60 px-4 py-2.5">
+                      <div className="flex justify-end border-t border-gray-100 bg-gray-50/60 px-4 py-2.5">
                         {viewAllLink(link.viewAll, link.key)}
                       </div>
                     )}
