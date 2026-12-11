@@ -25,6 +25,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { getCities, getStates } from "@/actions/location";
 import { CONTACT_INFO } from "@/config/contact";
+import type { EnquiryContext } from "@/lib/rentalEnquiry";
 
 // Step-by-step enquiry form (every QueryForm except the home page's "grid"
 // one). One step open at a time — contact, location, interests, confirm —
@@ -102,8 +103,18 @@ function Chip({ icon, text, onEdit }: { icon: React.ReactNode; text: string; onE
   );
 }
 
-export default function QuickQueryForm({ className }: { className?: string }) {
+export default function QuickQueryForm({
+  className,
+  enquiryContext,
+}: {
+  className?: string;
+  enquiryContext?: EnquiryContext | null; // e.g. the cab card picked; added to the message
+}) {
   const router = useRouter();
+  // The visitor can drop the pick (×) to send a general enquiry; a new pick shows again
+  const [contextDropped, setContextDropped] = useState(false);
+  useEffect(() => setContextDropped(false), [enquiryContext]);
+  const context = contextDropped ? null : enquiryContext ?? null;
   const formKey = useId();
   const [name, setName] = useState("");
   const [countryCode, setCountryCode] = useState("IN +91");
@@ -264,13 +275,18 @@ export default function QuickQueryForm({ className }: { className?: string }) {
     let finalMessage = core.join(", ");
     if (interests.includes("other") && message.trim())
       finalMessage = finalMessage ? `${finalMessage}\n\nAdditional Details: ${message}` : message;
+    // What was picked before opening the form (if anything) goes first, so the
+    // team sees it at a glance; the rest of the message is unchanged
+    const withContext = context
+      ? `${context.summary}\n${finalMessage || "General Enquiry"}\n\n${context.details}`
+      : finalMessage || "General Enquiry";
     mutation.mutate({
       name: name.trim(),
       countryCode,
       phone: `${countryCode}${phone}`,
       state,
       city,
-      message: finalMessage || "General Enquiry",
+      message: withContext,
       interests,
       whatsapp,
       policy,
@@ -323,6 +339,24 @@ export default function QuickQueryForm({ className }: { className?: string }) {
       </div>
 
       <form onSubmit={submit} className="px-5 pb-5 pt-4 md:px-6">
+        {/* What this enquiry is about (only when the page passed a pick) */}
+        {context && (
+          <div className="mb-3 flex items-center gap-2 rounded-xl border border-orange-200 bg-orange-50/70 px-3 py-2 animate-in fade-in duration-300">
+            <Check className="h-3.5 w-3.5 shrink-0 text-[#FE5300]" />
+            <p className="min-w-0 flex-1 text-[12px] leading-snug text-gray-700">
+              <span className="font-semibold text-gray-900">Enquiring for:</span> {context.summary}
+            </p>
+            <button
+              type="button"
+              onClick={() => setContextDropped(true)}
+              aria-label="Remove selected vehicle"
+              title="Remove"
+              className="shrink-0 rounded-full px-1.5 text-[14px] leading-none text-gray-400 transition-colors hover:text-[#FE5300]"
+            >
+              ×
+            </button>
+          </div>
+        )}
         {/* Finished steps, folded into chips (tap to edit) */}
         {((contactDone && step !== 0) || (locationDone && needsState && step !== 1) || (done[2] && step !== 2)) && (
           <div className="mb-3 flex flex-wrap gap-1.5">

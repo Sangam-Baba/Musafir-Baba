@@ -10,6 +10,7 @@ import SpecialRentalSearch, { type SpecialSearch } from "./SpecialRentalSearch";
 import SpecialRentalFares from "./SpecialRentalFares";
 import CabSearchFilters, { applyCabFilters, CabSearchFilterSidebar, NO_FILTERS, type CabFilters } from "./CabSearchFilters";
 import { companionSearch, fetchQuote, lowestFare, MinPrice, validate } from "./SpecialRentalBody";
+import { cabEnquiryContext, type CabEnquiryVehicle, type EnquiryContext } from "@/lib/rentalEnquiry";
 
 // Body of /rental/cab-search: the same search box, price cards, minimum price
 // and enquiry form as the special rental pages, for a route that has no page
@@ -36,7 +37,15 @@ export default function CabSearchBody({ initial }: { initial: SpecialSearch }) {
   const enquiryRef = useRef<HTMLDivElement>(null);
   const [highlight, setHighlight] = useState<string | boolean>(false);
   const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const highlightEnquiry = useCallback((vehicle?: string) => {
+  // The card picked (vehicle + its prices + this search), sent with the enquiry
+  const [enquiry, setEnquiry] = useState<EnquiryContext | null>(null);
+  const searched = useRef<SpecialSearch>(initial); // search behind the prices shown
+  const quoteRef = useRef<RideQuote | null>(null);
+  useEffect(() => {
+    quoteRef.current = quote;
+  }, [quote]);
+  const highlightEnquiry = useCallback((vehicle?: string, picked?: CabEnquiryVehicle) => {
+    if (picked) setEnquiry(cabEnquiryContext(picked, searched.current, quoteRef.current));
     const el = enquiryRef.current;
     if (!el) return;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -54,12 +63,14 @@ export default function CabSearchBody({ initial }: { initial: SpecialSearch }) {
 
   const run = useCallback(async (s: SpecialSearch) => {
     const id = ++searchId.current;
+    setEnquiry(null); // new prices: an earlier pick no longer matches
     setCompanion(null);
     setCompanionLoading(false);
     setIsSearching(true);
     try {
       const q = await fetchQuote(s);
       if (id !== searchId.current) return;
+      searched.current = s;
       setQuote(q);
       setError(q.offers.length ? null : "No vehicles currently serve this route");
       if (q.offers.length) {
@@ -170,7 +181,7 @@ export default function CabSearchBody({ initial }: { initial: SpecialSearch }) {
                     {highlight === true ? "Fill this form to get your quote" : `Fill this form for ${highlight}`}
                   </div>
                 )}
-                <QueryForm />
+                <QueryForm enquiryContext={enquiry} />
               </div>
             </div>
           </aside>

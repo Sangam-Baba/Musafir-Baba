@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import type { RideQuote } from "@/lib/rideApi";
 import { BlogContent } from "@/components/custom/BlogContent";
 import { getRideVehicleDetails, type RideVehicleDetails } from "@/lib/rideVehicleDetails";
+import type { CabEnquiryVehicle } from "@/lib/rentalEnquiry";
 import SpecialRentalVehicleCard from "./SpecialRentalVehicleCard";
 
 // Prices of the special rental pages, from the same fare quote the /mbgo
@@ -32,7 +33,7 @@ export default function SpecialRentalFares({
   intro?: string; // admin's rich HTML, shown under the heading, above the table
   companion?: RideQuote | null; // same route, other trip type (one way <-> 1-day round trip)
   companionLoading?: boolean;
-  onEnquire?: (vehicle?: string) => void;
+  onEnquire?: (vehicle?: string, picked?: CabEnquiryVehicle) => void;
   keepOrder?: boolean; // cab search page: offers already filtered + sorted by its filters
   filters?: React.ReactNode; // cab search page: filter bar + "no match" note, above the cards
   sidebar?: React.ReactNode; // special pages: filter column left of the cards (1280px+)
