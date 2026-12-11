@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import { Briefcase, Car, ChevronDown, ChevronLeft, ChevronRight, Fuel, Settings2, Snowflake, Users } from "lucide-react";
 import type { RideOffer } from "@/lib/rideApi";
 import type { RideVehicleDetails } from "@/lib/rideVehicleDetails";
+import type { CabEnquiryVehicle } from "@/lib/rentalEnquiry";
 import SpecialRentalLightbox from "./SpecialRentalLightbox";
 
 // One vehicle on the special rental pages: a slim row (thumbnail · details ·
@@ -46,7 +47,7 @@ export default function SpecialRentalVehicleCard({
   otherTrip?: Trip;
   otherLoading?: boolean;
   details?: RideVehicleDetails;
-  onEnquire?: (vehicle?: string) => void;
+  onEnquire?: (vehicle?: string, picked?: CabEnquiryVehicle) => void;
 }) {
   const images = details?.images?.filter((i) => i?.url) ?? [];
   const [photo, setPhoto] = useState(0);
@@ -250,7 +251,13 @@ export default function SpecialRentalVehicleCard({
             onClick={(e) => {
               if (!onEnquire) return; // plain jump to the form
               e.preventDefault();
-              onEnquire(offer.category);
+              // this card's vehicle + the prices it shows, for the enquiry
+              onEnquire(offer.category, {
+                category: offer.category,
+                vehicleName: offer.vehicleName,
+                exampleModels: details?.exampleModels,
+                prices: rows.map((r) => ({ label: tripLabel(r.trip), offer: r.offer })),
+              });
             }}
             className="rounded-full bg-gray-900 px-5 py-1.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#FE5300]"
           >

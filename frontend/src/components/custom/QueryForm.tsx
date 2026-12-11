@@ -44,6 +44,7 @@ import {
 import Image from "next/image";
 import { getStates, getCities } from "@/actions/location";
 import QuickQueryForm from "./QuickQueryForm";
+import type { EnquiryContext } from "@/lib/rentalEnquiry";
 
 const EnquiryFromSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -82,9 +83,12 @@ export default function QueryForm(props: {
   className?: string;
   variant?: "default" | "minimal" | "grid";
   formId?: string;
+  // Optional: what the visitor picked before opening the form (e.g. a cab
+  // price card), added to the enquiry message. Only the step-by-step form uses it.
+  enquiryContext?: EnquiryContext | null;
 }) {
   if (props.variant === "grid" || props.variant === "minimal") return <ClassicQueryForm {...props} />;
-  return <QuickQueryForm className={props.className} />;
+  return <QuickQueryForm className={props.className} enquiryContext={props.enquiryContext} />;
 }
 
 function ClassicQueryForm({
@@ -93,6 +97,7 @@ function ClassicQueryForm({
   formId,
 }: {
   className?: string;
+  enquiryContext?: EnquiryContext | null; // not used by this form
   variant?: "default" | "minimal" | "grid";
   /** Only meaningful for variant="grid": lets the caller (SectionFive)
    *  render its own submit button elsewhere in the layout, linked back to

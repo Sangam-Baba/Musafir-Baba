@@ -6,7 +6,7 @@
 //   /rental                               listing  → Breadcrumb + ItemList
 //   /rental/{type} | /rental/{location}   listing  → Breadcrumb + ItemList
 //   /rental/{location}/{type}             listing  → Breadcrumb + ItemList (+ admin FAQs)
-//   /rental/{location}/{type}/{vehicle}   vehicle  → Breadcrumb + Product (+ admin FAQs)
+//   /rental/{location}/{type}/{vehicle}   vehicle  → Breadcrumb + Service (+ admin FAQs)
 //   /rental/{special}[/{sub}][/{slug}]    special  → Breadcrumb + TaxiService (+ admin FAQs)
 //   /rental/cab-search                    noindex  → nothing
 
@@ -105,9 +105,10 @@ const perDay = (price: number) => ({
   unitText: "per day",
 });
 
-// Product with the daily rental price (the price shown on the page). Several
-// seating options → AggregateOffer over their daily prices. No price → no
-// offer at all (never a made-up one).
+// Service (a vehicle is rented, not sold), with the daily rental price shown
+// on the page. Not Product: that made Google treat the page as a merchant
+// listing (asks for gtin/brand). Several seating options → AggregateOffer
+// over their daily prices. No price → no offer at all (never a made-up one).
 export function rentalVehicleSchema(vehicle: DetailVehicle) {
   const path = rentalVehiclePath(vehicle);
   const url = abs(path);
@@ -149,14 +150,18 @@ export function rentalVehicleSchema(vehicle: DetailVehicle) {
     }
   }
 
+  const city = vehicle.location?.name?.trim();
+
   return {
     "@context": "https://schema.org",
-    "@type": "Product",
+    "@type": "Service",
     "@id": `${url}#vehicle`,
     name: vehicle.vehicleName || vehicle.title,
     description: vehicle.metaDescription || vehicle.excerpt || undefined,
     image: images.length ? images : undefined,
-    category: vehicle.vehicleType ? `${vehicle.vehicleType} rental` : undefined,
+    serviceType: vehicle.vehicleType ? `${vehicle.vehicleType} rental` : "Vehicle rental",
+    provider: PROVIDER,
+    ...(city ? { areaServed: { "@type": "City", name: city } } : {}),
     url,
     ...(offers ? { offers } : {}),
   };

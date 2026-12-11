@@ -15,6 +15,7 @@ import SpecialRentalAuthor from "./SpecialRentalAuthor";
 import SpecialRentalBreadcrumb from "./SpecialRentalBreadcrumb";
 import SpecialRentalRelated from "./SpecialRentalRelated";
 import CabSearchFilters, { applyCabFilters, CabSearchFilterSidebar, NO_FILTERS, type CabFilters } from "./CabSearchFilters";
+import { cabEnquiryContext, type CabEnquiryVehicle, type EnquiryContext } from "@/lib/rentalEnquiry";
 
 // Interactive part of a special rental page: the search (prices for the
 // admin's start point + where to come from the server's cached quote, else
@@ -132,7 +133,15 @@ export default function SpecialRentalBody({
   const enquiryRef = useRef<HTMLDivElement>(null);
   const [highlight, setHighlight] = useState<string | boolean>(false);
   const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const highlightEnquiry = useCallback((vehicle?: string) => {
+  // The card picked (vehicle + its prices + this search), sent with the enquiry
+  const [enquiry, setEnquiry] = useState<EnquiryContext | null>(null);
+  const searched = useRef<SpecialSearch>(initial); // search behind the prices shown
+  const quoteRef = useRef<RideQuote | null>(null);
+  useEffect(() => {
+    quoteRef.current = quote;
+  }, [quote]);
+  const highlightEnquiry = useCallback((vehicle?: string, picked?: CabEnquiryVehicle) => {
+    if (picked) setEnquiry(cabEnquiryContext(picked, searched.current, quoteRef.current));
     const el = enquiryRef.current;
     if (!el) return;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -168,12 +177,14 @@ export default function SpecialRentalBody({
     }
     if (fromUser) userSearched.current = true;
     setFilters(NO_FILTERS); // new prices: start with every vehicle shown
+    setEnquiry(null); // new prices: an earlier pick no longer matches
     const id = ++searchId.current;
     setCompanion(null);
     setCompanionLoading(false);
     setIsSearching(true);
     try {
       const q = await fetchQuote(s);
+      searched.current = s;
       setQuote(q);
       setError(q.offers.length ? null : "No vehicles currently serve this route");
       if (q.offers.length) loadCompanion(s, id);
@@ -345,7 +356,7 @@ export default function SpecialRentalBody({
                     {highlight === true ? "Fill this form to get your quote" : `Fill this form for ${highlight}`}
                   </div>
                 )}
-                <QueryForm />
+                <QueryForm enquiryContext={enquiry} />
               </div>
             </div>
           </aside>
