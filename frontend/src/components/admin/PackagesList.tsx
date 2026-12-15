@@ -154,6 +154,36 @@ interface PackageTableProps {
   onApprove?: (id: string, publish: boolean) => void;
   onReject?: (id: string) => void;
   onPreview?: (id: string) => void;
+  // Optional row selection (used by All Packages for bulk delete). When
+  // onSelectionChange is not passed, no checkbox column is rendered, so the
+  // other pages sharing this list look and behave exactly as before.
+  selectedIds?: string[];
+  onSelectionChange?: (ids: string[]) => void;
+}
+
+function SelectAllCheckbox({
+  checked,
+  indeterminate,
+  onChange,
+}: {
+  checked: boolean;
+  indeterminate: boolean;
+  onChange: () => void;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = indeterminate;
+  }, [indeterminate]);
+  return (
+    <input
+      ref={ref}
+      type="checkbox"
+      aria-label="Select all packages on this page"
+      checked={checked}
+      onChange={onChange}
+      className="h-3.5 w-3.5 cursor-pointer rounded border-slate-300 accent-[#FE5300]"
+    />
+  );
 }
 
 export default function AuthorsList({
@@ -165,9 +195,29 @@ export default function AuthorsList({
   onApprove,
   onReject,
   onPreview,
+  selectedIds,
+  onSelectionChange,
 }: PackageTableProps) {
   const length = packages.length;
   const { visibleColumns, toggleColumn } = useColumnVisibility();
+  const selectable = !!onSelectionChange;
+  const selected = new Set(selectedIds ?? []);
+  const selectedOnPage = packages.filter((p) => selected.has(p.id)).length;
+  const allOnPageSelected = length > 0 && selectedOnPage === length;
+  const toggleRow = (id: string) => {
+    if (!onSelectionChange) return;
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    onSelectionChange(Array.from(next));
+  };
+  const toggleAllOnPage = () => {
+    if (!onSelectionChange) return;
+    const next = new Set(selected);
+    if (allOnPageSelected) packages.forEach((p) => next.delete(p.id));
+    else packages.forEach((p) => next.add(p.id));
+    onSelectionChange(Array.from(next));
+  };
   return (
     <div className="w-full">
       <div className="hidden md:flex justify-end mb-2">
@@ -178,6 +228,15 @@ export default function AuthorsList({
         <Table className="border border-slate-100 shadow-sm rounded-xl overflow-hidden bg-white">
           <TableHeader>
             <TableRow className="bg-slate-50/50 hover:bg-slate-50/50 border-b border-slate-100">
+              {selectable && (
+                <TableHead className="w-10 h-10 pl-4 pr-0">
+                  <SelectAllCheckbox
+                    checked={allOnPageSelected}
+                    indeterminate={selectedOnPage > 0 && !allOnPageSelected}
+                    onChange={toggleAllOnPage}
+                  />
+                </TableHead>
+              )}
               <TableHead className="w-[5%] text-[10px] font-bold text-slate-400 uppercase tracking-wider h-10 px-4">Sr.No</TableHead>
               {visibleColumns.name && (
                 <TableHead className="w-[15%] text-[10px] font-bold text-slate-400 uppercase tracking-wider h-10">Name</TableHead>
@@ -224,8 +283,19 @@ export default function AuthorsList({
                 key={cat.id}
                 initial={{ opacity: 0, y: 5 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="group border-b border-slate-50 hover:bg-slate-50/80 transition-colors duration-300 ease-in-out"
+                className={`group border-b border-slate-50 hover:bg-slate-50/80 transition-colors duration-300 ease-in-out ${selectable && selected.has(cat.id) ? "bg-orange-50/60" : ""}`}
               >
+                {selectable && (
+                  <TableCell className="py-2 pl-4 pr-0">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${cat.name}`}
+                      checked={selected.has(cat.id)}
+                      onChange={() => toggleRow(cat.id)}
+                      className="h-3.5 w-3.5 cursor-pointer rounded border-slate-300 accent-[#FE5300]"
+                    />
+                  </TableCell>
+                )}
                 <TableCell className="py-2 px-4">
                   <span className="text-[13px] font-semibold text-slate-700 tracking-tight block group-hover:translate-x-[1px] transition-transform duration-300 ease-in-out">
                     {length - i}
@@ -384,6 +454,17 @@ export default function AuthorsList({
         {packages.map((cat: Package) => (
           <Card key={cat.id} className="shadow-md">
             <CardContent className="p-4 space-y-2">
+              {selectable && (
+                <label className="flex items-center gap-2 text-sm text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={selected.has(cat.id)}
+                    onChange={() => toggleRow(cat.id)}
+                    className="h-4 w-4 rounded border-slate-300 accent-[#FE5300]"
+                  />
+                  Select
+                </label>
+              )}
               <h3 className="font-semibold text-lg">{cat.name}</h3>
               <h3 className="font-semibold text-lg">{cat.location}</h3>
               <h3 className="font-semibold text-lg">{cat.price}</h3>
