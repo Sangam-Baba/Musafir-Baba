@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader } from "@/components/custom/loader";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import { Loader2, Package, Plus, Search } from "lucide-react";
+import { Loader2, Package, Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FleetPage, FleetPanel, fleetSelectClass } from "@/components/admin/fleet/FleetUI";
 import { AdminPageHeader } from "@/components/admin/AdminFormUI";
@@ -181,6 +181,14 @@ function PackagePage() {
   // Packages whose approval request is currently in flight
   const approvingIds = useRef<Set<string>>(new Set());
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  // Bulk selection: ids ticked in the table. Cleared whenever the visible
+  // list changes (page, filters, search, sort, page size) so a bulk delete
+  // only ever acts on rows the admin can currently see.
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [page, debouncedSearch, pageSize, statusFilter, locationFilter, sort]);
   const permissions = useAdminAuthStore(
     (state) => state.permissions
   ) as string[];
@@ -229,6 +237,63 @@ function PackagePage() {
     } catch (error) {
       console.log("error in deleting", error);
       toast.error("Something went wrong while deleting package");
+    }
+  };
+
+  // Deletes each selected package through the same single-package DELETE
+  // endpoint (and permission check) the row trash button uses — no new
+  // backend route. Runs a few at a time and reports partial failures.
+  const handleBulkDelete = async () => {
+    const ids = [...selectedIds];
+    if (ids.length === 0 || isBulkDeleting) return;
+    if (
+      !confirm(
+        `Delete ${ids.length} selected package${ids.length === 1 ? "" : "s"}? This cannot be undone.`
+      )
+    )
+      return;
+    setIsBulkDeleting(true);
+    const toastId = toast.loading(`Deleting ${ids.length} package${ids.length === 1 ? "" : "s"}…`);
+    const deleteOne = async (id: string) => {
+      const send = (token: string | null) =>
+        fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/packages/${id}`, {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+        });
+      let res = await send(useAdminAuthStore.getState().accessToken);
+      if (res.status === 401) {
+        await useAdminAuthStore.getState().refreshAccessToken();
+        res = await send(useAdminAuthStore.getState().accessToken);
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    };
+    const failed: string[] = [];
+    const CONCURRENCY = 5;
+    for (let i = 0; i < ids.length; i += CONCURRENCY) {
+      const chunk = ids.slice(i, i + CONCURRENCY);
+      const results = await Promise.allSettled(chunk.map(deleteOne));
+      results.forEach((r, j) => {
+        if (r.status === "rejected") failed.push(chunk[j]);
+      });
+    }
+    const deleted = ids.length - failed.length;
+    if (failed.length === 0) {
+      toast.success(`Deleted ${deleted} package${deleted === 1 ? "" : "s"}`, { id: toastId });
+    } else if (deleted === 0) {
+      toast.error("Could not delete the selected packages", { id: toastId });
+    } else {
+      toast.warning(`Deleted ${deleted}, ${failed.length} failed — they are still selected`, { id: toastId });
+    }
+    setSelectedIds(failed);
+    setIsBulkDeleting(false);
+    if (deleted > 0) {
+      refetch();
+      clearCache('/holidays', 'packages').catch((err) => {
+        console.error('Failed to revalidate cache:', err);
+      });
     }
   };
 
@@ -407,6 +472,38 @@ function PackagePage() {
         </div>
       ) : (
         <div>
+          {selectedIds.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-orange-100 bg-orange-50/70 px-4 py-2">
+              <p className="text-[12px] font-medium text-slate-700">
+                {selectedIds.length} selected
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2.5 text-[12px]"
+                  disabled={isBulkDeleting}
+                  onClick={() => setSelectedIds([])}
+                >
+                  Clear selection
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  className="h-7 gap-1.5 px-2.5 text-[12px]"
+                  disabled={isBulkDeleting}
+                  onClick={handleBulkDelete}
+                >
+                  {isBulkDeleting ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5" />
+                  )}
+                  Delete selected
+                </Button>
+              </div>
+            </div>
+          )}
           {/* PackagesList is shared with the customized-package lists, so it's
               restyled from here (this page only) instead of edited. */}
           <div className={PACKAGES_TABLE_STYLES}>
@@ -442,6 +539,8 @@ function PackagePage() {
             onApprove={handleApprove}
             onReject={handleReject}
             onPreview={handlePreview}
+            selectedIds={selectedIds}
+            onSelectionChange={setSelectedIds}
           />
           </div>
           <div className="flex flex-col gap-3 border-t border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
