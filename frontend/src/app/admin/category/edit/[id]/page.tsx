@@ -16,6 +16,7 @@ import { schemaTypes } from "@/lib/schemaTypes";
 import { Label } from "@/components/ui/label";
 import BlogEditor from "@/components/admin/BlogEditor";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import SaveAndScheduleButton from "@/components/admin/schedules/SaveAndScheduleButton";
 
 interface Category {
   _id: string;
@@ -418,6 +419,18 @@ export default function CreateCategory() {
         <Button type="submit" disabled={mutation.isPending}>
           {mutation.isPending ? "Updating..." : "Update Category"}
         </Button>
+        <SaveAndScheduleButton
+          module="category"
+          itemId={id}
+          isDraft={category?.isActive !== true}
+          className="ml-2 h-9"
+          getData={async () => {
+            // Exactly what "Update Category" sends (the form schema's output).
+            if (!(await form.trigger())) return null;
+            const parsed = formSchema.safeParse(form.getValues());
+            return parsed.success ? { ...parsed.data } : null;
+          }}
+        />
       </form>
       {mutation.isError && (
         <p className="text-red-500">{mutation.error.message}</p>

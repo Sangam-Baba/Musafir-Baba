@@ -15,6 +15,7 @@ import { schemaTypes } from "@/lib/schemaTypes";
 import { Label } from "@/components/ui/label";
 import BlogEditor from "@/components/admin/BlogEditor";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import CreateAndScheduleButton, { CATEGORY_CREATE } from "@/components/admin/schedules/CreateAndScheduleButton";
 
 interface Package {
   _id: string;
@@ -369,6 +370,11 @@ export default function CreateCategory() {
         <Button type="submit" disabled={mutation.isPending}>
           {mutation.isPending ? "Creating..." : "Create Category"}
         </Button>
+        <CreateAndScheduleButton
+          section={CATEGORY_CREATE}
+          className="ml-2 h-9"
+          getData={async () => ((await form.trigger()) ? { ...form.getValues() } : null)}
+        />
       </form>
       {mutation.isError && (
         <p className="text-red-500">{mutation.error.message}</p>

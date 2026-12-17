@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Edit, Trash2, ExternalLink } from "lucide-react";
 import { motion } from "framer-motion";
+import type { ReactNode } from "react";
 interface Category {
   id: string;
   name: string;
@@ -22,12 +23,17 @@ interface CategoryTableProps {
   categories: Category[];
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
+  // Optional extras (scheduled publishing): shown under the name and before Edit.
+  renderStatusExtra?: (id: string) => ReactNode;
+  renderActionsExtra?: (id: string) => ReactNode;
 }
 
 export default function CategoryList({
   categories,
   onEdit,
   onDelete,
+  renderStatusExtra,
+  renderActionsExtra,
 }: CategoryTableProps) {
   return (
     <div className="w-full">
@@ -60,8 +66,10 @@ export default function CategoryList({
                     <ExternalLink size={16} />
                     Visit
                   </a>
+                  {renderStatusExtra?.(cat.id)}
                 </TableCell>
                 <TableCell className="text-right space-x-2">
+                  {renderActionsExtra?.(cat.id)}
                   <Button
                     variant="outline"
                     size="sm"
@@ -89,6 +97,7 @@ export default function CategoryList({
           <Card key={cat.id} className="shadow-md">
             <CardContent className="p-4 space-y-2">
               <h3 className="font-semibold text-lg">{cat.name}</h3>
+              {renderStatusExtra?.(cat.id)}
               <a
                 href={cat.url}
                 target="_blank"
@@ -99,6 +108,7 @@ export default function CategoryList({
                 Visit
               </a>
               <div className="flex gap-2 pt-2">
+                {renderActionsExtra?.(cat.id)}
                 <Button
                   variant="outline"
                   size="sm"

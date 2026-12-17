@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import {
   Table,
   TableBody,
@@ -35,6 +36,9 @@ interface DestinationTableProps {
   destinations: Destination[];
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
+  // Optional extras (scheduled publishing): shown under Status and before Edit.
+  renderStatusExtra?: (id: string) => ReactNode;
+  renderActionsExtra?: (id: string) => ReactNode;
 }
 
 const capitalize = (v?: string) => (v ? v.charAt(0).toUpperCase() + v.slice(1) : "");
@@ -50,6 +54,8 @@ export default function DestinationList({
   destinations,
   onEdit,
   onDelete,
+  renderStatusExtra,
+  renderActionsExtra,
 }: DestinationTableProps) {
   const [query, setQuery] = useState("");
 
@@ -117,6 +123,7 @@ export default function DestinationList({
                     <TableCell className="max-w-[180px] truncate text-slate-600">{dest.parentName || "—"}</TableCell>
                     <TableCell>
                       <StatusPill status={dest.status} />
+                      {renderStatusExtra?.(dest.id)}
                     </TableCell>
                     <TableCell>
                       <a
@@ -131,6 +138,7 @@ export default function DestinationList({
                     </TableCell>
                     <TableCell className="pr-4 text-right">
                       <div className="inline-flex items-center gap-1.5">
+                        {renderActionsExtra?.(dest.id)}
                         <Button variant="outline" size="sm" className={fleetBtnSm} onClick={() => onEdit(dest.id)}>
                           <Edit className="mr-1 h-3.5 w-3.5" /> Edit
                         </Button>
@@ -170,6 +178,7 @@ export default function DestinationList({
                   </div>
                   <StatusPill status={dest.status} />
                 </div>
+                {renderStatusExtra?.(dest.id)}
                 <a
                   href={dest.url}
                   target="_blank"
@@ -180,6 +189,7 @@ export default function DestinationList({
                   Visit
                 </a>
                 <div className="flex gap-2 pt-1">
+                  {renderActionsExtra?.(dest.id)}
                   <Button variant="outline" size="sm" className={`${fleetBtnSm} flex-1`} onClick={() => onEdit(dest.id)}>
                     <Edit className="mr-1 h-3.5 w-3.5" /> Edit
                   </Button>
