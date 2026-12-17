@@ -35,6 +35,7 @@ import {
   FlaskConical,
   PanelTop,
 } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 import { MdDashboardCustomize } from "react-icons/md";
 import { FaHome, FaCog, FaBox } from "react-icons/fa";
 
@@ -133,6 +134,18 @@ export const NAV_GROUPS = [
         href: "/admin/nav-menu",
         icon: PanelTop,
         permission: "nav-menu",
+      },
+      // Scheduled publishing (all modules). Its own "scheduling" permission
+      // (admins/superadmins always have it), which the staff form shows as a
+      // new "Schedules" checkbox in this group. Shown in the sidebar only when
+      // NEXT_PUBLIC_SCHEDULES_ENABLED=true; always registered so the page
+      // guard applies.
+      {
+        label: "Schedules",
+        href: "/admin/schedules",
+        icon: CalendarClock,
+        permission: "scheduling",
+        hideInSidebar: process.env.NEXT_PUBLIC_SCHEDULES_ENABLED !== "true",
       },
     ],
   },

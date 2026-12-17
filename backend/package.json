@@ -11,6 +11,7 @@
     "restore": "node db_restore.js",
     "test": "echo \"Error: no test specified\" && exit 1",
     "test:b2b": "vitest run --root tests/b2b",
+    "test:schedules": "node --test \"tests/schedules/*.test.js\"",
     "typecheck:b2b": "tsc -p src/b2b/jsconfig.json",
     "lint:b2b": "eslint -c scripts/b2b/eslint.config.js src/b2b tests/b2b scripts/b2b && prettier --config scripts/b2b/prettier.json --check \"src/b2b/**/*.js\" \"tests/b2b/**/*.js\" \"scripts/b2b/**/*.js\"",
     "format:b2b": "prettier --config scripts/b2b/prettier.json --write \"src/b2b/**/*.js\" \"tests/b2b/**/*.js\" \"scripts/b2b/**/*.js\"",

@@ -11,6 +11,7 @@ import { startRideBroadcastExpiryCron } from "./services/rideBroadcastExpiry.ser
 import { startRideDetailsRevealCron } from "./services/rideDetailsReveal.service.js";
 import { startReferralMaintenanceCron } from "./services/partnerReferral.service.js";
 import { startMbgoWalletCron } from "./services/riderReferral.service.js";
+import { startScheduledPublishingCron } from "./schedules/runner.js";
 
 const PORT = process.env.PORT || 5000;
 
@@ -37,6 +38,9 @@ startReferralMaintenanceCron();
 
 // MBGO: MB Wallet holds/refunds on rides + rider referral expiry/retries (every 5 min)
 startMbgoWalletCron();
+
+// Scheduled publishing: does nothing unless SCHEDULES_ENABLED=true
+startScheduledPublishingCron();
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);

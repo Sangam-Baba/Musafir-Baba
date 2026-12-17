@@ -6,6 +6,9 @@ import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { useAdminAuthStore } from "@/store/useAdminAuthStore";
 import CategoryList from "@/components/admin/CategoryList";
+import { useMemo } from "react";
+import { CATEGORY_SECTION, useItemScheduling } from "@/components/admin/schedules/PackageScheduling";
+import InactiveCategoriesPanel from "@/components/admin/schedules/InactiveCategoriesPanel";
 
 interface Category {
   _id: string;
@@ -25,6 +28,10 @@ export default function CategoryPage() {
   const [category, setCategory] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
+  // Scheduled publishing (renders nothing unless switched on and allowed).
+  // This list holds only active categories, so their schedules are deactivations.
+  const schedulable = useMemo(() => category.map((c) => ({ id: c._id, title: c.name, status: c.isActive === true ? "published" : "draft" })), [category]);
+  const scheduling = useItemScheduling(schedulable, CATEGORY_SECTION);
 
   // ✅ Fetch blogs
   const fetchCategory = async () => {
@@ -113,8 +120,12 @@ export default function CategoryPage() {
           }))}
           onEdit={handleEdit}
           onDelete={handleDelete}
+          renderStatusExtra={scheduling.renderStatusExtra}
+          renderActionsExtra={scheduling.renderActionsExtra}
         />
       )}
+      {scheduling.dialog}
+      <InactiveCategoriesPanel />
     </div>
   );
 }

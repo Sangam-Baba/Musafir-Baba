@@ -33,6 +33,7 @@ import {
   type DestinationFormTab,
 } from "@/components/admin/destination/destinationFormTabs";
 import DestinationHierarchyFields from "@/components/admin/destination/DestinationHierarchyFields";
+import CreateAndScheduleButton, { DESTINATION_CREATE } from "@/components/admin/schedules/CreateAndScheduleButton";
 
 const formSchema = z.object({
   name: z.string().min(2, {
@@ -329,6 +330,17 @@ export default function CreateDestination() {
             {mutation.isError && <p className="text-red-600">{mutation.error.message}</p>}
             {mutation.isSuccess && <p className="text-emerald-600">Destination created successfully!</p>}
           </div>
+          <CreateAndScheduleButton
+            section={DESTINATION_CREATE}
+            className="h-9 sm:ml-auto sm:mr-2"
+            getData={async () => {
+              // Same checks and values as "Create Destination" (onSubmit).
+              if (!(await form.trigger())) return null;
+              const values = { ...form.getValues() };
+              if (!values.coverImage?.url) delete values.coverImage;
+              return values;
+            }}
+          />
           <Button
             type="submit"
             disabled={mutation.isPending}

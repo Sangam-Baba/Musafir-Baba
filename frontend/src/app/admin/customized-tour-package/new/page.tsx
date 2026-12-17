@@ -31,6 +31,7 @@ import SmallEditor from "@/components/admin/SmallEditor";
 import BlogEditor from "@/components/admin/BlogEditor";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getAllAuthors } from "../../webpage/new/page";
+import CreateAndScheduleButton, { CUSTOMIZED_CREATE } from "@/components/admin/schedules/CreateAndScheduleButton";
 
 interface Image {
   url: string;
@@ -731,6 +732,9 @@ export default function CreatePackagePage() {
             >
               {mutation.isPending ? "Creating..." : "Create Package"}
             </Button>
+            <div className="flex justify-end">
+              <CreateAndScheduleButton section={CUSTOMIZED_CREATE} getData={async () => ((await form.trigger()) ? { ...form.getValues() } : null)} />
+            </div>
           </form>
         </Form>
         {mutation.isError && (

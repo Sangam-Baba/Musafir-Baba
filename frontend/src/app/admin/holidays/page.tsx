@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { FleetPage, FleetPanel, fleetSelectClass } from "@/components/admin/fleet/FleetUI";
 import { AdminPageHeader } from "@/components/admin/AdminFormUI";
 import PackagesList from "@/components/admin/PackagesList";
+import { usePackageScheduling } from "@/components/admin/schedules/PackageScheduling";
 import { useAdminAuthStore } from "@/store/useAdminAuthStore";
 import { Input } from "@/components/ui/input";
 import {
@@ -197,6 +198,15 @@ function PackagePage() {
   });
 
   const packages = data?.data ?? [];
+  // Scheduled publishing: renders nothing unless switched on and allowed.
+  const scheduling = usePackageScheduling(
+    (Array.isArray(packages) ? packages : []).map((b: Package) => ({
+      id: b._id as string,
+      title: b.title as string,
+      status: b.status,
+      pendingBy: b.pendingUpdates ? b.pendingUpdates.updatedBy || "staff" : null,
+    }))
+  );
   const meta = {
     total: data?.total ?? 0,
     totalPages: data?.pages ?? 1,
@@ -442,8 +452,11 @@ function PackagePage() {
             onApprove={handleApprove}
             onReject={handleReject}
             onPreview={handlePreview}
+            renderStatusExtra={scheduling.renderStatusExtra}
+            renderActionsExtra={scheduling.renderActionsExtra}
           />
           </div>
+          {scheduling.dialog}
           <div className="flex flex-col gap-3 border-t border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
               <p className="text-[12px] text-slate-500">

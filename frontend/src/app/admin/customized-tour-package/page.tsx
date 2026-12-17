@@ -9,6 +9,9 @@ import PackagesList from "@/components/admin/PackagesList";
 import { useAdminAuthStore } from "@/store/useAdminAuthStore";
 import CustomizedPreviewDrawer from "@/components/admin/CustomizedPreviewDrawer";
 import { useState } from "react";
+import { useMemo } from "react";
+import { CUSTOMIZED_SECTION, useItemScheduling } from "@/components/admin/schedules/PackageScheduling";
+import { CUSTOMIZED_APPROVE_UI_SWITCH } from "@/lib/schedules";
 
 interface Package {
   _id: string;
@@ -66,6 +69,18 @@ function PackagePage() {
     queryFn: () => getAllPackages(accessToken),
     enabled: permissions.includes("customized-tour-package"),
   });
+  // Scheduled publishing (renders nothing unless switched on and allowed).
+  const schedulable = useMemo(
+    () =>
+      (Array.isArray(data) ? (data as Package[]) : []).map((b) => ({
+        id: b._id as string,
+        title: b.title as string,
+        status: b.status,
+        pendingBy: b.pendingUpdates ? b.pendingUpdates.updatedBy || "staff" : null,
+      })),
+    [data]
+  );
+  const scheduling = useItemScheduling(schedulable, CUSTOMIZED_SECTION);
   if (isLoading) return <Loader size="lg" message="Loading packages..." />;
   if (isError) return <h1>{error.message}</h1>;
   const packages = data ?? [];
@@ -180,13 +195,18 @@ function PackagePage() {
               : []
           }
           role={role}
+          // Switch on: Approve / Reject for admins and "Approve package changes" (off: undefined = as before)
+          canApprove={CUSTOMIZED_APPROVE_UI_SWITCH ? ["admin", "superadmin"].includes(role) || permissions.includes("holidays-approve") : undefined}
           onEdit={handleEdit}
           onDelete={handleDelete}
           onApprove={handleApprove}
           onReject={handleReject}
           onPreview={handlePreview}
+          renderStatusExtra={scheduling.renderStatusExtra}
+          renderActionsExtra={scheduling.renderActionsExtra}
         />
       )}
+      {scheduling.dialog}
       <CustomizedPreviewDrawer id={previewId} isOpen={isPreviewOpen} onClose={() => { setIsPreviewOpen(false); setPreviewId(null); }} />
     </div>
   );

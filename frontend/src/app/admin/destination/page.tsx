@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { FleetPage } from "@/components/admin/fleet/FleetUI";
 import { DestinationHubHeader } from "@/components/admin/destination/DestinationHub";
 import { getDestinationHref, getDestinationRegion } from "@/lib/destinationRegion";
+import { useMemo } from "react";
+import { DESTINATION_SECTION, useItemScheduling } from "@/components/admin/schedules/PackageScheduling";
 
 interface Destination {
   _id: string;
@@ -31,6 +33,9 @@ export default function DestinationPage() {
   const [destination, setDestinations] = useState<Destination[]>([]);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
+  // Scheduled publishing (renders nothing unless switched on and allowed).
+  const schedulable = useMemo(() => destination.map((d) => ({ id: d._id, title: d.name, status: d.status || "draft" })), [destination]);
+  const scheduling = useItemScheduling(schedulable, DESTINATION_SECTION);
 
   // ✅ Fetch blogs
   const fetchDestinations = async () => {
@@ -127,8 +132,11 @@ export default function DestinationPage() {
           }))}
           onEdit={handleEdit}
           onDelete={handleDelete}
+          renderStatusExtra={scheduling.renderStatusExtra}
+          renderActionsExtra={scheduling.renderActionsExtra}
         />
       )}
+      {scheduling.dialog}
     </FleetPage>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Table,
@@ -154,6 +155,10 @@ interface PackageTableProps {
   onApprove?: (id: string, publish: boolean) => void;
   onReject?: (id: string) => void;
   onPreview?: (id: string) => void;
+  // Optional extras (scheduled publishing). Lists that don't pass them render
+  // exactly as before.
+  renderStatusExtra?: (id: string) => ReactNode;
+  renderActionsExtra?: (id: string) => ReactNode;
 }
 
 export default function AuthorsList({
@@ -165,6 +170,8 @@ export default function AuthorsList({
   onApprove,
   onReject,
   onPreview,
+  renderStatusExtra,
+  renderActionsExtra,
 }: PackageTableProps) {
   const length = packages.length;
   const { visibleColumns, toggleColumn } = useColumnVisibility();
@@ -272,6 +279,7 @@ export default function AuthorsList({
                     <span className={`text-[11px] font-medium px-2 py-0.5 rounded capitalize ${cat.status.toLowerCase() === 'published' ? 'text-green-600 bg-green-50/80' : cat.status.toLowerCase().includes('pending updates') ? 'text-amber-600 bg-amber-50/80' : 'text-slate-600 bg-slate-50/80'}`}>
                       {cat.status}
                     </span>
+                    {renderStatusExtra?.(cat.id)}
                   </TableCell>
                 )}
                 {visibleColumns.days && (
@@ -345,6 +353,7 @@ export default function AuthorsList({
                         )}
                       </>
                     )}
+                    {renderActionsExtra?.(cat.id)}
                     {onPreview && (
                       <Button
                         variant="outline"
@@ -397,7 +406,9 @@ export default function AuthorsList({
                 Visit
               </a>
               <h3 className="font-semibold text-lg">{cat.status}</h3>
+              {renderStatusExtra?.(cat.id)}
               <div className="flex gap-2 pt-2">
+                {renderActionsExtra?.(cat.id)}
                 {(cat.status.toLowerCase() === 'draft' || cat.status.toLowerCase().includes('pending updates')) && (canApprove ?? (role ? ['admin', 'superadmin'].includes(role) : false)) && (
                   <>
                     {onApprove && (

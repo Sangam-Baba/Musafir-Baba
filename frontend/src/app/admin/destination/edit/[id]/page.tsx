@@ -33,6 +33,7 @@ import {
   type DestinationFormTab,
 } from "@/components/admin/destination/destinationFormTabs";
 import DestinationHierarchyFields from "@/components/admin/destination/DestinationHierarchyFields";
+import SaveAndScheduleButton from "@/components/admin/schedules/SaveAndScheduleButton";
 
 interface Destination {
   name: string;
@@ -393,6 +394,21 @@ export default function EditDestination() {
             {mutation.isError && <p className="text-red-600">{mutation.error.message}</p>}
             {mutation.isSuccess && <p className="text-emerald-600">Destination updated successfully!</p>}
           </div>
+          <SaveAndScheduleButton
+            module="destination"
+            itemId={id}
+            isDraft={destination?.status !== "published"}
+            className="h-9 sm:ml-auto sm:mr-2"
+            getData={async () => {
+              // Exactly what "Update Destination" sends (onSubmit).
+              if (!(await form.trigger())) return null;
+              const parsed = formSchema.safeParse(form.getValues());
+              if (!parsed.success) return null;
+              const values = { ...parsed.data };
+              if (!values.coverImage?.url) delete values.coverImage;
+              return values;
+            }}
+          />
           <Button type="submit" className="h-9 bg-[#FE5300] text-[12px] hover:bg-[#e54b00]">
             {mutation.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}
             {mutation.isPending ? "Updating..." : "Update Destination"}

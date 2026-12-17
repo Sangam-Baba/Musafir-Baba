@@ -41,6 +41,7 @@ import { FleetPage, FleetPill, fleetTone } from "@/components/admin/fleet/FleetU
 import { AdminSaveBar, CollapsibleRichEditor } from "@/components/admin/AdminFormUI";
 import { PackagePageHeader, PackageAdminTabsList, PackageTabPanel } from "@/components/admin/package/PackageAdminUI";
 import { TabConfigItem, DEFAULT_TABS_CONFIG } from "@/lib/packageTabs";
+import SaveAndScheduleButton from "@/components/admin/schedules/SaveAndScheduleButton";
 interface Image {
   url: string;
   alt: string;
@@ -731,6 +732,13 @@ export default function CreatePackagePage() {
             </Tabs>
 
             <AdminSaveBar hint="Changes in every tab are saved together.">
+              {/* Scheduled publishing: hidden unless switched on and allowed. Sends the same values as Update Package. */}
+              <SaveAndScheduleButton
+                itemId={id}
+                isDraft={pkg?.status !== "published"}
+                pendingBy={pkg?.pendingUpdates ? pkg.pendingUpdates.updatedBy || "staff" : null}
+                getData={async () => ((await form.trigger()) ? { ...form.getValues(), tabsConfig } : null)}
+              />
               <Button type="submit" size="sm" className="h-8 px-5 text-[12px] font-semibold bg-[#FE5300] hover:bg-[#e44a00]" disabled={mutation.isPending}>
                 {mutation.isPending ? "Updating..." : "Update Package"}
               </Button>

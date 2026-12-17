@@ -1,6 +1,8 @@
 import { Router } from "express";
 import sitemapDataRoutes from "./sitemapData.routes.js";
 import pkgRoutes from "./package.routes.js";
+import scheduleRoutes from "../schedules/schedule.routes.js"; // scheduled publishing (off unless SCHEDULES_ENABLED=true)
+import customizedApproveRoutes from "../schedules/customizedApprove.routes.js"; // customized Approve permission (off unless CUSTOMIZED_APPROVE_USES_PACKAGE_PERMISSION=true)
 import authRouter from "./auth.routes.js";
 import staffRouter from "./staff.routes.js";
 import categoryRoute from "./category.routes.js";
@@ -91,6 +93,7 @@ import adminPartnerWalletProgramRoutes from "./adminPartnerWalletProgram.routes.
 const router = Router();
 
 router.use("/packages", pkgRoutes);
+router.use("/schedules", scheduleRoutes);
 router.use("/auth", authRouter);
 // NOTE: these two must be registered before the generic "/admin" mount below,
 // since staffRouter has a "GET /:id" route that would otherwise shadow them
@@ -138,6 +141,8 @@ router.use("/jobapplication", jobApplicationRoutes);
 router.use("/aboutus", aboutUsRoutes);
 router.use("/customizedpackage", customizedPackageRoutes);
 router.use("/customizedbooking", customizedBookingRoutes);
+// Switch CUSTOMIZED_APPROVE_USES_PACKAGE_PERMISSION: off = passes straight through
+router.use("/customizedtourpackage", customizedApproveRoutes);
 router.use("/customizedtourpackage", customizedTourPackageRoute);
 router.use("/customizedtourbooking", customizedTourBookingRoute);
 router.use("/batch", batchRoutes);

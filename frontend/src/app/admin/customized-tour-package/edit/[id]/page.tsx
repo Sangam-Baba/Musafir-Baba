@@ -32,6 +32,7 @@ import ExtraDestinationSelect from "@/components/admin/destination/ExtraDestinat
 import BlogEditor from "@/components/admin/BlogEditor";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getAllAuthors } from "../../../webpage/new/page";
+import SaveAndScheduleButton from "@/components/admin/schedules/SaveAndScheduleButton";
 
 interface Destination {
   _id: string;
@@ -742,6 +743,15 @@ export default function CreatePackagePage() {
             >
               {mutation.isPending ? "Updating..." : "Update Package"}
             </Button>
+            <div className="flex justify-end">
+              <SaveAndScheduleButton
+                module="customized"
+                itemId={id}
+                isDraft={packageData?.status !== "published"}
+                pendingBy={packageData?.pendingUpdates ? packageData.pendingUpdates.updatedBy || "staff" : null}
+                getData={async () => ((await form.trigger()) ? { ...form.getValues() } : null)}
+              />
+            </div>
           </form>
         </Form>
         {mutation.isError && (

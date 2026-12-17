@@ -29,6 +29,8 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { FleetPanel, fleetSelectClass } from "./fleet/FleetUI";
 import { FaqEditor, FormTabsList, TagInput, dSelectMultiple, firstErrorTab } from "./destination/FormBits";
 import type { FormTab } from "./destination/FormBits";
+import SaveAndScheduleButton from "./schedules/SaveAndScheduleButton";
+import CreateLaterButton from "./schedules/CreateLaterButton";
 
 // Sub-tab layout (UI only).
 const SEO_TABS: FormTab[] = [
@@ -544,6 +546,31 @@ function DestinationSeoNew({
             >
               Close
             </Button>
+            {/* Scheduled publishing (hidden unless switched on and allowed) */}
+            {id ? (
+              <SaveAndScheduleButton
+                module="destination-seo"
+                itemId={id}
+                isDraft={false}
+                className="h-9"
+                getData={async () => {
+                  if (!(await form.trigger())) return null;
+                  const parsed = formSchema.safeParse(form.getValues());
+                  return parsed.success ? { ...parsed.data } : null;
+                }}
+              />
+            ) : (
+              <CreateLaterButton
+                module="destination-seo"
+                itemLabel="SEO page"
+                onDone={onClose}
+                getData={async () => {
+                  if (!(await form.trigger())) return null;
+                  const parsed = formSchema.safeParse(form.getValues());
+                  return parsed.success ? { ...parsed.data } : null;
+                }}
+              />
+            )}
             <Button
               type="submit"
               disabled={mutation.isPending}
