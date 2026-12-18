@@ -10,6 +10,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { FleetEmptyState, FleetPage, FleetPanel, fleetTh } from "@/components/admin/fleet/FleetUI";
 import { RentalPageHeader, RentalStatusPill, rPrimaryBtn, rSecondaryBtn } from "@/components/admin/rental/RentalAdminUI";
 import { dInput } from "@/components/admin/destination/FormBits";
+import { useMemo } from "react";
+import { RENTAL_SPECIAL_TYPE_SECTION, useItemScheduling } from "@/components/admin/schedules/PackageScheduling";
 
 // Special types for /rental/{special-type}[/{permalink}], e.g.
 // "Wedding Car". Name + status only; the pages themselves are under Special
@@ -64,6 +66,13 @@ export default function RentalSpecialTypesPage() {
     (pagesRes?.data ?? []).filter((p) => !p.slug && !p.subCategory && p.specialType).map((p) => p.specialType!._id),
   );
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["rental-special-type"] });
+
+  // Scheduled activate / deactivate (renders nothing unless switched on and allowed).
+  const schedulable = useMemo(
+    () => rows.map((r) => ({ id: r._id, title: r.name || "Special type", status: r.status === "active" ? "published" : "draft" })),
+    [rows],
+  );
+  const scheduling = useItemScheduling(schedulable, RENTAL_SPECIAL_TYPE_SECTION);
 
   const save = useMutation({
     mutationFn: (d: Draft) =>
@@ -185,9 +194,11 @@ export default function RentalSpecialTypesPage() {
                     </TableCell>
                     <TableCell className="py-2.5">
                       <RentalStatusPill status={row.status} />
+                      {scheduling.renderStatusExtra(row._id)}
                     </TableCell>
                     <TableCell className="py-2.5 pr-4">
                       <div className="flex items-center justify-end gap-1.5">
+                        {scheduling.renderActionsExtra(row._id)}
                         <Button
                           variant="outline"
                           size="sm"
@@ -228,6 +239,7 @@ export default function RentalSpecialTypesPage() {
           </Table>
         )}
       </FleetPanel>
+      {scheduling.dialog}
     </FleetPage>
   );
 }

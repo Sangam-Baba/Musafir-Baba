@@ -32,6 +32,8 @@ import { RentalPageHeader, VehicleTabPanel, VehicleTabsList, rPrimaryBtn, rSecon
 import VehicleTabsEditor from "@/components/admin/VehicleTabsEditor";
 import { VehicleTabConfigItem, resolveVehicleTabsConfig, toSavedVehicleTabsConfig } from "@/lib/vehicleTabs";
 import { getAllAuthors } from "@/app/admin/webpage/new/page";
+import SaveAndScheduleButton from "@/components/admin/schedules/SaveAndScheduleButton";
+import CreateAndScheduleButton, { VEHICLE_CREATE } from "@/components/admin/schedules/CreateAndScheduleButton";
 
 const fetchMasterData = async (accessToken: string, endpoint: string) => {
   const res = await fetch(
@@ -1405,6 +1407,28 @@ export const CreateEditVehicle = ({
                   </FormItem>
                 )}
               />
+              {(() => {
+                // Scheduled publishing: same checks and values as the Save button (onSubmit).
+                const getScheduleData = async () => {
+                  if (!(await form.trigger())) return null;
+                  const parsed = vehicleSchema.safeParse(form.getValues());
+                  if (!parsed.success) return null;
+                  const values = parsed.data;
+                  return {
+                    ...values,
+                    features: values.features?.map((f) => f.value).filter(Boolean),
+                    inclusions: values.inclusions?.map((i) => i.value).filter(Boolean),
+                    exclusions: values.exclusions?.map((e) => e.value).filter(Boolean),
+                    ...(tabsTouched && { tabsConfig: toSavedVehicleTabsConfig(tabsConfig) }),
+                    author: values.author ? values.author : null,
+                  } as Record<string, unknown>;
+                };
+                return id ? (
+                  <SaveAndScheduleButton module="vehicle" itemId={id} isDraft={vehicle?.status !== "published"} className="h-8" getData={getScheduleData} />
+                ) : (
+                  <CreateAndScheduleButton section={VEHICLE_CREATE} className="h-8" getData={getScheduleData} />
+                );
+              })()}
               <Button
                 type="button"
                 variant="outline"

@@ -86,6 +86,10 @@ export default function SaveAndScheduleButton({
       queryClient.invalidateQueries({ queryKey: ["all-news"] });
       queryClient.invalidateQueries({ queryKey: ["webpage"] });
       queryClient.invalidateQueries({ queryKey: ["visa"] });
+      queryClient.invalidateQueries({ queryKey: ["vehicle"] });
+      queryClient.invalidateQueries({ queryKey: ["rental-city-page"] });
+      queryClient.invalidateQueries({ queryKey: ["rental-special-page"] });
+      queryClient.invalidateQueries({ queryKey: ["master-data"] });
       queryClient.invalidateQueries({ queryKey: ["all-destinationSeo"] });
       queryClient.invalidateQueries({ queryKey: ["schedules"] });
       setOpen(false);

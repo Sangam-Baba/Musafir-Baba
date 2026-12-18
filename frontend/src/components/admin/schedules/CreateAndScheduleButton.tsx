@@ -104,6 +104,35 @@ export const VISA_CREATE: CreateSection = {
   draftFields: { isActive: false },
 };
 
+export const VEHICLE_CREATE: CreateSection = {
+  module: "vehicle",
+  itemLabel: "vehicle",
+  createPath: "/vehicle",
+  listHref: "/admin/vehicle",
+  listName: "Vehicles",
+  queryKey: "vehicle",
+};
+
+export const RENTAL_CITY_PAGE_CREATE: CreateSection = {
+  module: "rental-city-page",
+  itemLabel: "city + type page",
+  createPath: "/rental-city-page",
+  listHref: "/admin/rental-city-pages",
+  listName: "City + Type Pages",
+  queryKey: "rental-city-page",
+  draftFields: { status: "inactive" },
+};
+
+export const RENTAL_SPECIAL_PAGE_CREATE: CreateSection = {
+  module: "rental-special-page",
+  itemLabel: "special page",
+  createPath: "/rental-special/pages",
+  listHref: "/admin/rental-special-pages",
+  listName: "Special Pages",
+  queryKey: "rental-special-page",
+  draftFields: { status: "inactive" },
+};
+
 const PACKAGE_SECTION: CreateSection = {
   module: "package",
   itemLabel: "package",

@@ -32,6 +32,8 @@ import {
 } from "@/components/admin/rental/RentalAdminUI";
 import { useRouter } from "next/navigation";
 
+import SaveAndScheduleButton from "@/components/admin/schedules/SaveAndScheduleButton";
+
 export const pickupDestinationSchema = z.object({
   name: z.string().trim().min(2, "Name is required"),
   city: z.string().optional(),
@@ -400,6 +402,27 @@ export const CreateEditPickupDestination = ({ id }: { id: string | null }) => {
           </Tabs>
 
           <AdminSaveBar hint="Changes show on this city's page within a minute.">
+            {/* Scheduled content change (hidden unless switched on and allowed) */}
+            {id && (
+              <SaveAndScheduleButton
+                module="rental-city"
+                itemId={id}
+                isDraft={false}
+                getData={async () => {
+                  // Same checks and values as Save changes (onSubmit)
+                  if (!(await form.trigger())) return null;
+                  const parsed = pickupDestinationSchema.safeParse(form.getValues());
+                  if (!parsed.success) return null;
+                  const values = parsed.data;
+                  return {
+                    ...values,
+                    keywords: typeof values.keywords === "string"
+                      ? (values.keywords as string).split(",").map((k) => k.trim()).filter(Boolean)
+                      : values.keywords,
+                  } as Record<string, unknown>;
+                }}
+              />
+            )}
             <Button
               type="button"
               variant="outline"

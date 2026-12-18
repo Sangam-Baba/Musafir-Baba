@@ -22,7 +22,7 @@ export const ACTIVE_STATES = ["awaiting_approval", "pending", "held"];
 // create makes a new item at runAt (sections that support it, e.g. Destinations Meta).
 export const SCHEDULE_ACTIONS = ["publish", "unpublish", "update", "create"];
 export const EXCLUSIVE_ACTIONS = ["publish", "unpublish"];
-export const SCHEDULE_MODULES = ["package", "destination", "category", "customized", "destination-seo", "blog", "news", "webpage", "visa"];
+export const SCHEDULE_MODULES = ["package", "destination", "category", "customized", "destination-seo", "blog", "news", "webpage", "visa", "vehicle", "rental-city-page", "rental-special-page", "rental-special-type", "rental-special-subcategory", "rental-city", "vehicle-type"];
 
 const actorSchema = new mongoose.Schema(
   {

@@ -16,6 +16,8 @@ import {
 } from "@/components/ui/table";
 import { FleetEmptyState, FleetPage, FleetPanel, fleetTh } from "@/components/admin/fleet/FleetUI";
 import { RentalPageHeader, RentalStatusPill, rPrimaryBtn } from "@/components/admin/rental/RentalAdminUI";
+import { useMemo } from "react";
+import { RENTAL_SPECIAL_PAGE_SECTION, useItemScheduling } from "@/components/admin/schedules/PackageScheduling";
 
 interface Ref {
   _id: string;
@@ -70,6 +72,17 @@ export default function RentalSpecialPagesPage() {
   });
 
   const rows = data?.data ?? [];
+  // Scheduled publishing (renders nothing unless switched on and allowed).
+  const schedulable = useMemo(
+    () =>
+      rows.map((r) => ({
+        id: r._id,
+        title: r.title || [r.specialType?.name, r.subCategory?.name, r.slug].filter(Boolean).join(" · ") || "Special page",
+        status: r.status === "active" ? "published" : "draft",
+      })),
+    [rows],
+  );
+  const scheduling = useItemScheduling(schedulable, RENTAL_SPECIAL_PAGE_SECTION);
 
   return (
     <FleetPage>
@@ -132,9 +145,11 @@ export default function RentalSpecialPagesPage() {
                     </TableCell>
                     <TableCell className="py-2.5">
                       <RentalStatusPill status={row.status} />
+                      {scheduling.renderStatusExtra(row._id)}
                     </TableCell>
                     <TableCell className="py-2.5 pr-4">
                       <div className="flex items-center justify-end gap-1.5">
+                        {scheduling.renderActionsExtra(row._id)}
                         <Button
                           variant="outline"
                           size="icon"
@@ -183,6 +198,7 @@ export default function RentalSpecialPagesPage() {
           </Table>
         )}
       </FleetPanel>
+      {scheduling.dialog}
     </FleetPage>
   );
 }

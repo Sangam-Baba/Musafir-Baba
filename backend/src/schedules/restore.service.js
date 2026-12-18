@@ -32,7 +32,15 @@ const adapterFor = (module) => {
 };
 
 // The copy's content, without the fields a restore never writes.
-const restorableDiff = (adapter, live, snapshot) => adapter.diffContent(live, snapshot || {});
+// An adapter may list fields a restore never writes (`restoreSkip`).
+const restorableDiff = (adapter, live, snapshot) => {
+  const diff = adapter.diffContent(live, snapshot || {});
+  const skip = adapter.restoreSkip || [];
+  if (!skip.length) return diff;
+  const fields = diff.fields.filter((f) => !skip.includes(f));
+  const pick = (obj) => Object.fromEntries(Object.entries(obj || {}).filter(([k]) => fields.includes(k)));
+  return { ...diff, fields, changes: pick(diff.changes), baseValues: pick(diff.baseValues) };
+};
 
 const plain = (v) => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
 

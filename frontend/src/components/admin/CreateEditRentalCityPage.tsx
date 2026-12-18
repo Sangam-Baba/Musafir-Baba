@@ -32,6 +32,8 @@ import {
 } from "@/components/admin/rental/RentalAdminUI";
 import { useRouter } from "next/navigation";
 import { rentalSlug } from "@/lib/rentalUrl";
+import SaveAndScheduleButton from "@/components/admin/schedules/SaveAndScheduleButton";
+import CreateAndScheduleButton, { RENTAL_CITY_PAGE_CREATE } from "@/components/admin/schedules/CreateAndScheduleButton";
 
 // "City + Type Page": content for /rental/{city}/{type}, e.g.
 // /rental/delhi/traveller. Built on the shared admin form UI (Packages style).
@@ -454,6 +456,27 @@ export const CreateEditRentalCityPage = ({ id }: { id: string | null }) => {
           </Tabs>
 
           <AdminSaveBar hint={previewPath ? `Saves the content of ${previewPath}` : "Pick a city and a vehicle type to continue."}>
+            {(() => {
+              // Scheduled publishing: same checks and values as the Save button (onSubmit).
+              const getScheduleData = async () => {
+                if (!(await form.trigger())) return null;
+                const parsed = rentalCityPageSchema.safeParse(form.getValues());
+                if (!parsed.success) return null;
+                const values = parsed.data;
+                return {
+                  ...values,
+                  keywords:
+                    typeof values.keywords === "string"
+                      ? (values.keywords as string).split(",").map((k) => k.trim()).filter(Boolean)
+                      : values.keywords,
+                } as Record<string, unknown>;
+              };
+              return id ? (
+                <SaveAndScheduleButton module="rental-city-page" itemId={id} isDraft={pageData?.status !== "active"} className="h-8" getData={getScheduleData} />
+              ) : (
+                <CreateAndScheduleButton section={RENTAL_CITY_PAGE_CREATE} className="h-8" getData={getScheduleData} />
+              );
+            })()}
             <Button type="button" variant="outline" className={rSecondaryBtn} onClick={() => router.push(LIST_PATH)}>
               Cancel
             </Button>

@@ -12,6 +12,7 @@ import VehiclePreviewDrawer from "@/components/admin/VehiclePreviewDrawer";
 import { Input } from "@/components/ui/input";
 import { FleetKpiStrip, FleetPage, FleetPanel, fleetSelectClass } from "@/components/admin/fleet/FleetUI";
 import { RentalPageHeader, rPrimaryBtn } from "@/components/admin/rental/RentalAdminUI";
+import { VEHICLE_SECTION, useItemScheduling } from "@/components/admin/schedules/PackageScheduling";
 import { useRouter } from "next/navigation";
 import {
   Dialog,
@@ -118,6 +119,9 @@ function VehiclePage() {
     enabled: permissions.includes("vehicle"),
   });
   const vehicles = data?.data ?? [];
+  // Scheduled publishing (renders nothing unless switched on and allowed).
+  const schedulable = useMemo(() => (data?.data ?? []).map((v) => ({ id: v._id, title: v.vehicleName, status: v.status === "published" ? "published" : "draft" })), [data]);
+  const scheduling = useItemScheduling(schedulable, VEHICLE_SECTION);
 
   const { data: destinationsRes } = useQuery<{ data: IPickupDestination[] }>({
     queryKey: ["master-data", "pickup-destination", "all"],
@@ -288,6 +292,8 @@ function VehiclePage() {
               status: b.status,
               locationName: destinationName(b.location),
               vehicleBrand: b.vehicleBrand,
+              statusExtra: scheduling.renderStatusExtra(b._id),
+              actionsExtra: scheduling.renderActionsExtra(b._id),
             }))}
             onStatusChange={(id) => {
               router.push(`/admin/vehicle/edit/${id}`);
@@ -348,6 +354,7 @@ function VehiclePage() {
         </DialogContent>
       </Dialog>
       <VehiclePreviewDrawer id={previewId} isOpen={!!previewId} onClose={() => setPreviewId(null)} />
+      {scheduling.dialog}
     </FleetPage>
   );
 }
