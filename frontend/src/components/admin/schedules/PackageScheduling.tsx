@@ -48,6 +48,15 @@ export const PACKAGE_SECTION: ScheduleSection = { module: "package", itemLabel: 
 export const DESTINATION_SECTION: ScheduleSection = { module: "destination", itemLabel: "destination", approval: false };
 export const CUSTOMIZED_SECTION: ScheduleSection = { module: "customized", itemLabel: "customized package", approval: true };
 export const CATEGORY_SECTION: ScheduleSection = { module: "category", itemLabel: "category", approval: false };
+export const BLOG_SECTION: ScheduleSection = { module: "blog", itemLabel: "blog post", approval: false };
+export const NEWS_SECTION: ScheduleSection = { module: "news", itemLabel: "news item", approval: false };
+export const WEBPAGE_SECTION: ScheduleSection = { module: "webpage", itemLabel: "webpage", approval: false };
+export const VISA_SECTION: ScheduleSection = { module: "visa", itemLabel: "visa", approval: false };
+export const VEHICLE_SECTION: ScheduleSection = { module: "vehicle", itemLabel: "vehicle", approval: false };
+export const RENTAL_CITY_PAGE_SECTION: ScheduleSection = { module: "rental-city-page", itemLabel: "city + type page", approval: false };
+export const RENTAL_SPECIAL_PAGE_SECTION: ScheduleSection = { module: "rental-special-page", itemLabel: "special page", approval: false };
+export const RENTAL_SPECIAL_TYPE_SECTION: ScheduleSection = { module: "rental-special-type", itemLabel: "special type", approval: false };
+export const RENTAL_SPECIAL_SUBCATEGORY_SECTION: ScheduleSection = { module: "rental-special-subcategory", itemLabel: "sub-category", approval: false };
 
 export interface SchedulablePackage {
   id: string;

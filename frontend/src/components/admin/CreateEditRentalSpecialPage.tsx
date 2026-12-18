@@ -28,6 +28,8 @@ import { RelatedPagesPicker, type RelatedOptions } from "@/components/admin/rent
 import { getAllAuthors } from "@/app/admin/webpage/new/page";
 import { useRouter } from "next/navigation";
 import { rentalSlug } from "@/lib/rentalUrl";
+import SaveAndScheduleButton from "@/components/admin/schedules/SaveAndScheduleButton";
+import CreateAndScheduleButton, { RENTAL_SPECIAL_PAGE_CREATE } from "@/components/admin/schedules/CreateAndScheduleButton";
 
 // "Special Page": /rental/{special-type} (permalink empty = landing page)
 // or /rental/{special-type}/{permalink} — no city in the URL. One banner,
@@ -725,6 +727,34 @@ export const CreateEditRentalSpecialPage = ({
           </Tabs>
 
           <AdminSaveBar hint={previewPath ? `Saves the content of ${previewPath}` : "Pick a special type to continue."}>
+            {(() => {
+              // Scheduled publishing: same checks and values as the Save button (onSubmit).
+              const getScheduleData = async () => {
+                if (!(await form.trigger())) return null;
+                const parsed = schema.safeParse(form.getValues());
+                if (!parsed.success) return null;
+                const values = parsed.data;
+                if (!landingFor && !combo && values.subCategory && !rentalSlug(values.slug)) {
+                  form.setError("slug", { message: "Please enter a permalink" });
+                  return null;
+                }
+                return {
+                  ...values,
+                  slug: landingFor || combo ? "" : rentalSlug(values.slug),
+                  subCategory: landingFor ? null : values.subCategory || null,
+                  author: values.author ? values.author : null,
+                  keywords:
+                    typeof values.keywords === "string"
+                      ? (values.keywords as string).split(",").map((k) => k.trim()).filter(Boolean)
+                      : values.keywords,
+                } as Record<string, unknown>;
+              };
+              if (id) {
+                return <SaveAndScheduleButton module="rental-special-page" itemId={id} isDraft={pageData?.status !== "active"} className="h-8" getData={getScheduleData} />;
+              }
+              // New special pages only (a type's own page is made from Special Types; combo pages are automatic)
+              return !landingFor && !combo ? <CreateAndScheduleButton section={RENTAL_SPECIAL_PAGE_CREATE} className="h-8" getData={getScheduleData} /> : null;
+            })()}
             <Button type="button" variant="outline" className={rSecondaryBtn} onClick={() => router.push(returnPath)}>
               Cancel
             </Button>

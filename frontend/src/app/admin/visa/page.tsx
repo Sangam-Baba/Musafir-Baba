@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { FleetEmptyState, FleetKpiStrip, FleetPage, FleetPanel, fleetSelectClass } from "@/components/admin/fleet/FleetUI";
 import { VisaPageHeader } from "@/components/admin/visa/VisaAdminUI";
+import { useMemo } from "react";
+import { VISA_SECTION, useItemScheduling } from "@/components/admin/schedules/PackageScheduling";
 interface Visa {
   _id: string;
   country: string;
@@ -50,6 +52,10 @@ function VisaPage() {
     retry: 2,
     enabled: permissions.includes("visa"),
   });
+  // Scheduled publishing (renders nothing unless switched on and allowed).
+  // Active only when isActive is true, as on the website.
+  const schedulable = useMemo(() => (data?.data ?? []).map((b) => ({ id: b._id, title: b.country, status: b.isActive === true ? "published" : "draft" })), [data]);
+  const scheduling = useItemScheduling(schedulable, VISA_SECTION);
   if (isError) {
     toast.error(error.message);
     return <h1>{error.message}</h1>;
@@ -171,12 +177,15 @@ function VisaPage() {
               updatedAt: b.updatedAt,
               options: Array.isArray(b.visas) ? b.visas.length : 0,
               path: `/visa/${b.slug}`,
+              statusExtra: scheduling.renderStatusExtra(b._id),
+              actionsExtra: scheduling.renderActionsExtra(b._id),
             }))}
             onEdit={handleEdit}
             onDelete={handleDelete}
           />
         )}
       </FleetPanel>
+      {scheduling.dialog}
     </FleetPage>
   );
 }

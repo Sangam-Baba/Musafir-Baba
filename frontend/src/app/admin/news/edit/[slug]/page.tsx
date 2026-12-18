@@ -15,6 +15,7 @@ import { Loader } from "@/components/custom/loader";
 import { X } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import SaveAndScheduleButton from "@/components/admin/schedules/SaveAndScheduleButton";
 
 const BlogEditor = dynamic(() => import("@/components/admin/BlogEditor"), {
   ssr: false,
@@ -388,6 +389,20 @@ export default function EditNews() {
           <option value="archived">Archived</option>
         </select>
 
+        {news?._id && (
+          <SaveAndScheduleButton
+            module="news"
+            itemId={news._id}
+            isDraft={news.status !== "published"}
+            className="mr-2"
+            getData={async () => {
+              // Exactly what the Update button sends (onSubmit).
+              if (!(await form.trigger())) return null;
+              const parsed = formSchema.safeParse(form.getValues());
+              return parsed.success ? { ...parsed.data } : null;
+            }}
+          />
+        )}
         <Button type="submit" disabled={mutation.isPending}>
           {mutation.isPending ? "Updating..." : "Update News"}
         </Button>

@@ -69,6 +69,17 @@ export const MODULE_LABELS: Record<string, string> = {
   destination: "Destination",
   "destination-seo": "Destinations Meta",
   category: "Category",
+  blog: "Blog",
+  news: "News",
+  webpage: "WebPage",
+  visa: "Visa",
+  vehicle: "Vehicle",
+  "rental-city-page": "City + type page",
+  "rental-special-page": "Special page",
+  "rental-special-type": "Special type",
+  "rental-special-subcategory": "Special sub-category",
+  "rental-city": "City",
+  "vehicle-type": "Vehicle type",
 };
 
 // Words per section: categories are Activated / Deactivated, the rest
@@ -107,14 +118,69 @@ const MODULE_WORDS: Record<string, Partial<ActionWords>> = {
     draft: "Inactive (hidden from the website)",
     unpublishHint: "(hide from the website)",
   },
+  visa: {
+    Publish: "Activate",
+    Unpublish: "Deactivate",
+    Publishes: "Activates",
+    Unpublishes: "Deactivates",
+    Published: "Activated",
+    Unpublished: "Deactivated",
+    live: "Active (shown on the website)",
+    draft: "Inactive (hidden from the website)",
+    unpublishHint: "(hide from the website)",
+  },
+  "rental-city-page": {
+    Publish: "Activate",
+    Unpublish: "Deactivate",
+    Publishes: "Activates",
+    Unpublishes: "Deactivates",
+    Published: "Activated",
+    Unpublished: "Deactivated",
+    live: "Active (its content is shown)",
+    draft: "Inactive (automatic heading shown)",
+    unpublishHint: "(the page shows its automatic heading)",
+  },
+  "rental-special-page": {
+    Publish: "Activate",
+    Unpublish: "Deactivate",
+    Publishes: "Activates",
+    Unpublishes: "Deactivates",
+    Published: "Activated",
+    Unpublished: "Deactivated",
+    live: "Active (shown on the website)",
+    draft: "Inactive (hidden from the website)",
+    unpublishHint: "(hide from the website)",
+  },
+  "rental-special-type": {
+    Publish: "Activate",
+    Unpublish: "Deactivate",
+    Publishes: "Activates",
+    Unpublishes: "Deactivates",
+    Published: "Activated",
+    Unpublished: "Deactivated",
+    live: "Active (its pages are shown)",
+    draft: "Inactive (its pages are hidden)",
+    unpublishHint: "(hide all its pages from the website)",
+  },
+  "rental-special-subcategory": {
+    Publish: "Activate",
+    Unpublish: "Deactivate",
+    Publishes: "Activates",
+    Unpublishes: "Deactivates",
+    Published: "Activated",
+    Unpublished: "Deactivated",
+    live: "Active (its pages are shown)",
+    draft: "Inactive (its pages are hidden)",
+    unpublishHint: "(hide the pages under it from the website)",
+  },
 };
 export const actionWords = (module?: string): ActionWords => ({ ...DEFAULT_WORDS, ...(module ? MODULE_WORDS[module] : {}) });
 // Sections where only admins may schedule (none today; kept for future use).
 export const ADMIN_ONLY_MODULES: string[] = [];
 // Sections whose content changes can be scheduled (and so have saved copies).
-export const CONTENT_MODULES = ["package", "customized", "destination", "category", "destination-seo"];
+export const CONTENT_MODULES = ["package", "customized", "destination", "category", "destination-seo", "blog", "news", "webpage", "visa", "vehicle", "rental-city-page", "rental-special-page", "rental-city", "vehicle-type"];
 // Sections without a draft/published status (no publish / unpublish schedules).
-export const STATUSLESS_MODULES = ["destination-seo"];
+export const STATUSLESS_MODULES = ["destination-seo", "rental-city", "vehicle-type"];
 
 export const STATE_LABELS: Record<ScheduleState, string> = {
   awaiting_approval: "Awaiting approval",

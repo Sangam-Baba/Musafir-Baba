@@ -9,6 +9,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { FleetEmptyState, FleetPage, FleetPanel, fleetTh } from "@/components/admin/fleet/FleetUI";
 import { RentalPageHeader, RentalStatusPill, rPrimaryBtn, rSecondaryBtn } from "@/components/admin/rental/RentalAdminUI";
 import { dInput } from "@/components/admin/destination/FormBits";
+import { useMemo } from "react";
+import { RENTAL_SPECIAL_SUBCATEGORY_SECTION, useItemScheduling } from "@/components/admin/schedules/PackageScheduling";
 
 // Optional sub-categories of special pages, for
 // /rental/{special-type}/{sub-category}[/{permalink}]. Not tied to a special
@@ -65,6 +67,13 @@ export default function RentalSpecialSubCategoriesPage() {
     if (p.subCategory?._id) usage.set(p.subCategory._id, (usage.get(p.subCategory._id) ?? 0) + 1);
   }
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["rental-special-subcategory"] });
+
+  // Scheduled activate / deactivate (renders nothing unless switched on and allowed).
+  const schedulable = useMemo(
+    () => rows.map((r) => ({ id: r._id, title: r.name || "Sub-category", status: r.status === "active" ? "published" : "draft" })),
+    [rows],
+  );
+  const scheduling = useItemScheduling(schedulable, RENTAL_SPECIAL_SUBCATEGORY_SECTION);
 
   const save = useMutation({
     mutationFn: (d: Draft) =>
@@ -179,9 +188,11 @@ export default function RentalSpecialSubCategoriesPage() {
                     <TableCell className="py-2.5 text-[12px] text-slate-600">{usage.get(row._id) ?? 0}</TableCell>
                     <TableCell className="py-2.5">
                       <RentalStatusPill status={row.status} />
+                      {scheduling.renderStatusExtra(row._id)}
                     </TableCell>
                     <TableCell className="py-2.5 pr-4">
                       <div className="flex items-center justify-end gap-1.5">
+                        {scheduling.renderActionsExtra(row._id)}
                         <Button
                           variant="outline"
                           size="icon"
@@ -213,6 +224,7 @@ export default function RentalSpecialSubCategoriesPage() {
           </Table>
         )}
       </FleetPanel>
+      {scheduling.dialog}
     </FleetPage>
   );
 }

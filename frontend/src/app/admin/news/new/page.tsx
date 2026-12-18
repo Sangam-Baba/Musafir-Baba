@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { X } from "lucide-react";
 import { schemaTypes } from "@/lib/schemaTypes";
 import { Input } from "@/components/ui/input";
+import CreateAndScheduleButton, { NEWS_CREATE } from "@/components/admin/schedules/CreateAndScheduleButton";
 
 const formSchema = z.object({
   title: z.string().min(2, { message: "Title must be at least 2 characters." }),
@@ -362,6 +363,16 @@ export default function CreateNews() {
           <option value="archived">Archived</option>
         </select>
 
+        <CreateAndScheduleButton
+          section={NEWS_CREATE}
+          className="mr-2"
+          getData={async () => {
+            // Same checks and values as the Create button (onSubmit).
+            if (!(await form.trigger())) return null;
+            const parsed = formSchema.safeParse(form.getValues());
+            return parsed.success ? { ...parsed.data } : null;
+          }}
+        />
         <Button type="submit" disabled={mutation.isPending}>
           {mutation.isPending ? "Creating..." : "Create News"}
         </Button>

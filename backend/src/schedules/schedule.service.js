@@ -53,6 +53,10 @@ function requireCanSchedule(actor) {
 
 // Sections whose own save routes are admin-only (categories) keep that rule for
 // scheduling too, so the Scheduling permission never opens a new way in.
+// The name shown for an item in schedules: an adapter may describe it (e.g. a
+// page without a title of its own), otherwise its title.
+const titleOf = async (adapter, doc) => (typeof adapter.describe === "function" ? await adapter.describe(doc) : adapter.title(doc));
+
 export const canUseSection = (actor, adapter) => !adapter?.adminOnly || isAdminActor(actor);
 function requireSectionAccess(actor, adapter) {
   if (!canUseSection(actor, adapter)) throw new ScheduleError(403, `Only admins can schedule ${adapter.labelPlural || adapter.label.toLowerCase() + "s"}, the same as editing them.`);
@@ -196,7 +200,7 @@ export async function createSchedule({ module, targetId, action, runAt: runAtRaw
   const created = await insertSchedule({
     module,
     targetId: id,
-    targetTitle: adapter.title(doc),
+    targetTitle: await titleOf(adapter, doc),
     action,
     exclusive: true,
     runAt,
@@ -418,7 +422,7 @@ export async function rescheduleSchedule({ id, runAt: runAtRaw, actor, now = new
       $set: {
         runAt,
         state,
-        targetTitle: adapter.title(doc),
+        targetTitle: await titleOf(adapter, doc),
         expected: plan.expected,
         withChanges: plan.withChanges,
         linkedPublishId: plan.linkedPublishId,

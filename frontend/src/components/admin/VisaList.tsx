@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Edit, Trash2, ExternalLink, Plane } from "lucide-react";
 import { FleetPill, fleetTone, fleetTh, fleetBtnSm } from "@/components/admin/fleet/FleetUI";
+import type { ReactNode } from "react";
 
 interface Visa {
   id: string;
@@ -23,6 +24,9 @@ interface Visa {
   updatedAt?: string;
   options?: number;
   path?: string;
+  // Optional extras (scheduled publishing): shown under Status and before the actions.
+  statusExtra?: ReactNode;
+  actionsExtra?: ReactNode;
 }
 
 interface VisaTableProps {
@@ -65,6 +69,7 @@ function StatusPill({ active }: { active?: boolean }) {
 function RowActions({ item, onEdit, onDelete }: { item: Visa; onEdit: (id: string) => void; onDelete: (id: string) => void }) {
   return (
     <div className="flex justify-end gap-1.5">
+      {item.actionsExtra}
       <a
         href={item.url}
         target="_blank"
@@ -119,6 +124,7 @@ export default function VisaList({ visa, onEdit, onDelete }: VisaTableProps) {
                 <TableCell className="py-2.5 text-right text-[13px] font-semibold tabular-nums text-slate-900">{formatFee(item.cost)}</TableCell>
                 <TableCell className="py-2.5">
                   <StatusPill active={item.isActive} />
+                  {item.statusExtra}
                 </TableCell>
                 <TableCell className="py-2.5 text-[12px] text-slate-500">{formatDate(item.updatedAt)}</TableCell>
                 <TableCell className="py-2.5 pr-4">
@@ -138,6 +144,7 @@ export default function VisaList({ visa, onEdit, onDelete }: VisaTableProps) {
               <CountryCell item={item} />
               <StatusPill active={item.isActive} />
             </div>
+            {item.statusExtra}
             <div className="flex flex-wrap items-center gap-2 text-[12px] text-slate-500">
               {item.visaType && <FleetPill className={fleetTone.sky} dot={false}>{item.visaType}</FleetPill>}
               <span className="font-semibold text-slate-900">{formatFee(item.cost)}</span>

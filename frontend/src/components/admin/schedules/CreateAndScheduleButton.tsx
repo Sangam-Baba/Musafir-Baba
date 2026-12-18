@@ -67,6 +67,72 @@ export const CATEGORY_CREATE: CreateSection = {
   draftFields: { isActive: false },
 };
 
+export const BLOG_CREATE: CreateSection = {
+  module: "blog",
+  itemLabel: "blog post",
+  createPath: "/blogs/",
+  listHref: "/admin/blogs",
+  listName: "Blogs",
+  queryKey: "blogs",
+};
+
+export const NEWS_CREATE: CreateSection = {
+  module: "news",
+  itemLabel: "news item",
+  createPath: "/news/",
+  listHref: "/admin/news",
+  listName: "News",
+  queryKey: "all-news",
+};
+
+export const WEBPAGE_CREATE: CreateSection = {
+  module: "webpage",
+  itemLabel: "webpage",
+  createPath: "/webpage/",
+  listHref: "/admin/webpage",
+  listName: "WebPages",
+  queryKey: "webpage",
+};
+
+export const VISA_CREATE: CreateSection = {
+  module: "visa",
+  itemLabel: "visa",
+  createPath: "/visa",
+  listHref: "/admin/visa",
+  listName: "All Visas",
+  queryKey: "visa",
+  draftFields: { isActive: false },
+};
+
+export const VEHICLE_CREATE: CreateSection = {
+  module: "vehicle",
+  itemLabel: "vehicle",
+  createPath: "/vehicle",
+  listHref: "/admin/vehicle",
+  listName: "Vehicles",
+  queryKey: "vehicle",
+};
+
+export const RENTAL_CITY_PAGE_CREATE: CreateSection = {
+  module: "rental-city-page",
+  itemLabel: "city + type page",
+  createPath: "/rental-city-page",
+  listHref: "/admin/rental-city-pages",
+  listName: "City + Type Pages",
+  queryKey: "rental-city-page",
+  draftFields: { status: "inactive" },
+};
+
+export const RENTAL_SPECIAL_PAGE_CREATE: CreateSection = {
+  module: "rental-special-page",
+  itemLabel: "special page",
+  createPath: "/rental-special/pages",
+  listHref: "/admin/rental-special-pages",
+  listName: "Special Pages",
+  queryKey: "rental-special-page",
+  draftFields: { status: "inactive" },
+};
+
 const PACKAGE_SECTION: CreateSection = {
   module: "package",
   itemLabel: "package",

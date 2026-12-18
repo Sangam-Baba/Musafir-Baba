@@ -29,6 +29,8 @@ import { RentalPageHeader, rLabel, rPrimaryBtn, rSecondaryBtn } from "@/componen
 // Only `name` and `status` are in the form, so only they are sent on save:
 // content/banner/SEO already stored on a type (shown on /rental/{type}) is
 // left untouched by the backend's partial update.
+import SaveAndScheduleButton from "@/components/admin/schedules/SaveAndScheduleButton";
+
 export const vehicleTypeSchema = z.object({
   name: z.string().trim().min(2, "Name is required"),
   status: z.enum(["active", "inactive"]).default("active"),
@@ -175,6 +177,21 @@ export const CreateEditVehicleType = ({ id }: { id: string | null }) => {
           </FleetPanel>
 
           <AdminSaveBar hint="Renaming changes its URLs (e.g. /rental/delhi/car); vehicles saved with the old name need updating too.">
+            {/* Scheduled content change (hidden unless switched on and allowed) */}
+            {id && (
+              <SaveAndScheduleButton
+                module="vehicle-type"
+                itemId={id}
+                isDraft={false}
+                getData={async () => {
+                  // Same checks and values as Save changes (onSubmit)
+                  if (!(await form.trigger())) return null;
+                  const parsed = vehicleTypeSchema.safeParse(form.getValues());
+                  if (!parsed.success) return null;
+                  return { name: parsed.data.name, status: parsed.data.status };
+                }}
+              />
+            )}
             <Button type="button" variant="outline" className={rSecondaryBtn} onClick={() => router.push("/admin/master-data/type")}>
               Cancel
             </Button>

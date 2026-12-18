@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Car, Copy, Edit, Eye, MapPin, Trash2 } from "lucide-react";
 import { FleetEmptyState, fleetTh } from "@/components/admin/fleet/FleetUI";
 import { RentalStatusPill } from "@/components/admin/rental/RentalAdminUI";
+import type { ReactNode } from "react";
 
 interface IVehicleList {
   _id: string;
@@ -28,6 +29,9 @@ interface IVehicleList {
   // cities can be told apart)
   locationName?: string;
   vehicleBrand?: string;
+  // Optional extras (scheduled publishing): shown under Status and before the actions.
+  statusExtra?: ReactNode;
+  actionsExtra?: ReactNode;
 }
 
 interface UsersTableProps {
@@ -66,6 +70,7 @@ export default function VehiclesList({
 
   const actions = (v: IVehicleList, withLabels = false) => (
     <div className="flex items-center justify-end gap-1.5">
+      {v.actionsExtra}
       {onPreview && (
         <Button
           variant="outline"
@@ -162,6 +167,7 @@ export default function VehiclesList({
                 </TableCell>
                 <TableCell className="py-2.5">
                   <RentalStatusPill status={v.status} />
+                  {v.statusExtra}
                 </TableCell>
                 <TableCell className="py-2.5 pr-4">{actions(v)}</TableCell>
               </TableRow>
@@ -183,6 +189,7 @@ export default function VehiclesList({
               </div>
               <RentalStatusPill status={v.status} />
             </div>
+            {v.statusExtra}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[12px] tabular-nums text-slate-700">{inr(v.price?.daily)} / day</span>
               {actions(v, true)}

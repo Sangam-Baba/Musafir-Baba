@@ -19,6 +19,7 @@ import { deleteReview } from "../../holidays/new/page";
 import { CreateReviewsModal } from "@/components/admin/CreateEditReviews";
 import SmallEditor from "@/components/admin/SmallEditor";
 import { Textarea } from "@/components/ui/textarea";
+import CreateAndScheduleButton, { WEBPAGE_CREATE } from "@/components/admin/schedules/CreateAndScheduleButton";
 
 export interface WebpageFormData {
   title: string;
@@ -583,6 +584,22 @@ export default function CreateWebpage() {
             </Tabs>
 
             <div className="flex items-center justify-end gap-3 pt-6 border-t border-slate-100">
+              <CreateAndScheduleButton
+                section={WEBPAGE_CREATE}
+                className="h-9 mr-auto"
+                getData={async () => {
+                  // Same checks and values as the Create button (onSubmit).
+                  if (!(await form.trigger())) return null;
+                  const values = { ...form.getValues() };
+                  if (values.parent) {
+                    const parentObj = allparents?.find((p: any) => p._id === values.parent);
+                    if (parentObj) values.parentModel = parentObj.parentModel;
+                  } else {
+                    values.parentModel = "WebPage";
+                  }
+                  return values as unknown as Record<string, unknown>;
+                }}
+              />
               <Button 
                 type="button" 
                 variant="ghost" 

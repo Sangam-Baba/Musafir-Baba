@@ -32,7 +32,15 @@ const adapterFor = (module) => {
 };
 
 // The copy's content, without the fields a restore never writes.
-const restorableDiff = (adapter, live, snapshot) => adapter.diffContent(live, snapshot || {});
+// An adapter may list fields a restore never writes (`restoreSkip`).
+const restorableDiff = (adapter, live, snapshot) => {
+  const diff = adapter.diffContent(live, snapshot || {});
+  const skip = adapter.restoreSkip || [];
+  if (!skip.length) return diff;
+  const fields = diff.fields.filter((f) => !skip.includes(f));
+  const pick = (obj) => Object.fromEntries(Object.entries(obj || {}).filter(([k]) => fields.includes(k)));
+  return { ...diff, fields, changes: pick(diff.changes), baseValues: pick(diff.baseValues) };
+};
 
 const plain = (v) => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
 
@@ -136,7 +144,7 @@ export async function restoreVersion({ versionId, email, note = "", actor, meta 
   // 2. Write only if nothing changed since it was read.
   let after;
   try {
-    after = await adapter.restoreContent({ targetId: version.targetId, changes: diff.changes, expectUpdatedAt: before.updatedAt });
+    after = await adapter.restoreContent({ targetId: version.targetId, changes: diff.changes, expectUpdatedAt: before.updatedAt, before });
   } catch (error) {
     await ContentVersion.deleteOne({ _id: backup._id }).catch(() => {});
     throw new ScheduleError(400, `The saved copy couldn't be restored: ${error.message}. Nothing was changed.`);

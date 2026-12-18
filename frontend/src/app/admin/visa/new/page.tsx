@@ -34,6 +34,8 @@ import { ExternalLink } from "lucide-react";
 import { FleetPage, FleetPill, fleetTone } from "@/components/admin/fleet/FleetUI";
 import { VisaPageHeader, VisaAdminTabsList, VisaTabPanel, VisaSaveBar, VisaCollapsibleEditor, VisaSmallEditor } from "@/components/admin/visa/VisaAdminUI";
 import { VisaTabConfigItem, resolveVisaTabsConfig, toSavedTabsConfig } from "@/lib/visaTabs";
+import CreateAndScheduleButton, { VISA_CREATE } from "@/components/admin/schedules/CreateAndScheduleButton";
+import { visaPayload } from "@/components/admin/schedules/visaPayload";
 interface Faq {
   question: string;
   answer: string;
@@ -1433,6 +1435,15 @@ export default function CreateVisaPage() {
             </Tabs>
 
             <VisaSaveBar hint="Changes in every tab are saved together.">
+              <CreateAndScheduleButton
+                section={VISA_CREATE}
+                className="h-8 mr-2"
+                getData={async () => {
+                  // Same checks and values as "Create Visa" (onSubmit).
+                  if (!(await form.trigger())) return null;
+                  return visaPayload(form.getValues(), tabsTouched, tabsConfig);
+                }}
+              />
               <Button size="sm" type="submit" className="h-8 px-5 text-[12px] font-semibold bg-[#FE5300] hover:bg-[#e44a00]" disabled={mutation.isPending}>
                 {mutation.isPending ? "Creating..." : "Create Visa"}
               </Button>
