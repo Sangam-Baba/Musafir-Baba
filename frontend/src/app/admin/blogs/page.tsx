@@ -9,6 +9,7 @@ import ListTable from "@/components/admin/ListTable";
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import Pagination from "@/components/common/Pagination";
+import { BLOG_SECTION, useItemScheduling } from "@/components/admin/schedules/PackageScheduling";
 
 interface Blog {
   _id: string;
@@ -71,6 +72,9 @@ export default function BlogsPage() {
   });
 
   const blogs = data?.data ?? [];
+  // Scheduled publishing (renders nothing unless switched on and allowed).
+  const schedulable = useMemo(() => blogs.map((b: any) => ({ id: b._id, title: b.title, status: b.status || "draft" })), [blogs]);
+  const scheduling = useItemScheduling(schedulable, BLOG_SECTION);
   const meta = {
     total: data?.total ?? 0,
     totalPages: data?.pages ?? 1,
@@ -164,6 +168,8 @@ export default function BlogsPage() {
               status: b.status ? b.status.charAt(0).toUpperCase() + b.status.slice(1) : "Draft",
               url: `/blog/${b.slug}`,
               previewUrl: `/blog/${b.slug}?token=${previewToken}`,
+              statusExtra: scheduling.renderStatusExtra(b._id),
+              actionsExtra: scheduling.renderActionsExtra(b._id),
             }))}
             onEdit={handleEdit}
             onDelete={handleDelete}
@@ -181,6 +187,7 @@ export default function BlogsPage() {
           </div>
         </div>
       )}
+      {scheduling.dialog}
       {isError && toast.error(error.message)}
     </div>
   );

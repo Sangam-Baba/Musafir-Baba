@@ -82,6 +82,10 @@ export function VersionsDialog({
       queryClient.invalidateQueries({ queryKey: ["schedules"] });
       queryClient.invalidateQueries({ queryKey: ["packages"] });
       queryClient.invalidateQueries({ queryKey: ["customizedpackage"] });
+      queryClient.invalidateQueries({ queryKey: ["blogs"] });
+      queryClient.invalidateQueries({ queryKey: ["all-news"] });
+      queryClient.invalidateQueries({ queryKey: ["webpage"] });
+      queryClient.invalidateQueries({ queryKey: ["visa"] });
       onRestored?.();
       back();
     } catch (e) {

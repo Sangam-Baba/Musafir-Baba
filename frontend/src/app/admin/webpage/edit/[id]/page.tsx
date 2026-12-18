@@ -24,6 +24,7 @@ import { WebpageFormData, getAllAuthors } from "../../new/page";
 import { getParents } from "../../new/page";
 import SmallEditor from "@/components/admin/SmallEditor";
 import { Textarea } from "@/components/ui/textarea";
+import SaveAndScheduleButton from "@/components/admin/schedules/SaveAndScheduleButton";
 
 const getWebpage = async (id: string) => {
   const res = await fetch(
@@ -564,6 +565,26 @@ export default function UpdateWebpage() {
             </Tabs>
 
             <div className="flex items-center justify-end gap-3 pt-6 border-t border-slate-100">
+              {webpage?._id && (
+                <SaveAndScheduleButton
+                  module="webpage"
+                  itemId={webpage._id}
+                  isDraft={webpage.status !== "published"}
+                  className="h-9 mr-auto"
+                  getData={async () => {
+                    // Same checks and values as the page's own button (onSubmit).
+                    if (!(await form.trigger())) return null;
+                    const values = { ...form.getValues() };
+                    if (values.parent) {
+                      const parentObj = allparents?.find((p: any) => p._id === values.parent);
+                      if (parentObj) values.parentModel = parentObj.parentModel;
+                    } else {
+                      values.parentModel = "WebPage";
+                    }
+                    return values as unknown as Record<string, unknown>;
+                  }}
+                />
+              )}
               <Button 
                 type="button" 
                 variant="ghost" 

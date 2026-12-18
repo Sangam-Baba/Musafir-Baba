@@ -67,6 +67,43 @@ export const CATEGORY_CREATE: CreateSection = {
   draftFields: { isActive: false },
 };
 
+export const BLOG_CREATE: CreateSection = {
+  module: "blog",
+  itemLabel: "blog post",
+  createPath: "/blogs/",
+  listHref: "/admin/blogs",
+  listName: "Blogs",
+  queryKey: "blogs",
+};
+
+export const NEWS_CREATE: CreateSection = {
+  module: "news",
+  itemLabel: "news item",
+  createPath: "/news/",
+  listHref: "/admin/news",
+  listName: "News",
+  queryKey: "all-news",
+};
+
+export const WEBPAGE_CREATE: CreateSection = {
+  module: "webpage",
+  itemLabel: "webpage",
+  createPath: "/webpage/",
+  listHref: "/admin/webpage",
+  listName: "WebPages",
+  queryKey: "webpage",
+};
+
+export const VISA_CREATE: CreateSection = {
+  module: "visa",
+  itemLabel: "visa",
+  createPath: "/visa",
+  listHref: "/admin/visa",
+  listName: "All Visas",
+  queryKey: "visa",
+  draftFields: { isActive: false },
+};
+
 const PACKAGE_SECTION: CreateSection = {
   module: "package",
   itemLabel: "package",

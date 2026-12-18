@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { useQuery } from "@tanstack/react-query";
 import { getPreviewToken } from "../blogs/page";
 import Pagination from "@/components/common/Pagination";
+import { useMemo } from "react";
+import { NEWS_SECTION, useItemScheduling } from "@/components/admin/schedules/PackageScheduling";
 
 interface News {
   _id: string;
@@ -62,6 +64,9 @@ export default function NewsPage() {
   });
 
   const newsList = allNewsData?.data ?? [];
+  // Scheduled publishing (renders nothing unless switched on and allowed).
+  const schedulable = useMemo(() => newsList.map((b: News) => ({ id: b._id, title: b.title, status: b.status || "draft" })), [newsList]);
+  const scheduling = useItemScheduling(schedulable, NEWS_SECTION);
   const meta = {
     total: allNewsData?.total ?? 0,
     totalPages: allNewsData?.pages ?? 1,
@@ -154,6 +159,8 @@ export default function NewsPage() {
               status: b.status ? b.status.charAt(0).toUpperCase() + b.status.slice(1) : "Draft",
               url: `/news/${b.slug}`,
               previewUrl: `/news/${b.slug}?token=${previewToken}`,
+              statusExtra: scheduling.renderStatusExtra(b._id),
+              actionsExtra: scheduling.renderActionsExtra(b._id),
             }))}
             onEdit={handleEdit}
             onDelete={handleDelete}
@@ -171,6 +178,7 @@ export default function NewsPage() {
           </div>
         </div>
       )}
+      {scheduling.dialog}
       {isError && toast.error(error.message)}
     </div>
   );

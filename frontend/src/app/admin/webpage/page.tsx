@@ -29,6 +29,7 @@ interface QueryResponse {
   totalPages: number;
 }
 import Pagination from "@/components/common/Pagination";
+import { WEBPAGE_SECTION, useItemScheduling } from "@/components/admin/schedules/PackageScheduling";
 
 const getAllWebPage = async (accessToken: string, page: number, search: string) => {
   const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/webpage?page=${page}&search=${search}`, {
@@ -60,6 +61,9 @@ function WebPage() {
     retry: 2,
   });
   const webpages = data?.data ?? [];
+  // Scheduled publishing (renders nothing unless switched on and allowed).
+  const schedulable = useMemo(() => webpages.map((b: any) => ({ id: b._id, title: b.title, status: b.status === "published" ? "published" : "draft" })), [webpages]);
+  const scheduling = useItemScheduling(schedulable, WEBPAGE_SECTION);
   const meta = data?.meta ?? { totalPages: 1 };
 
   const { data: previewToken } = useQuery({
@@ -146,6 +150,8 @@ function WebPage() {
                 : "No Parent",
               url: `/${b.fullSlug}`,
               previewUrl: `/${b.fullSlug}?token=${previewToken}`,
+              statusExtra: scheduling.renderStatusExtra(b._id),
+              actionsExtra: scheduling.renderActionsExtra(b._id),
             }))}
             onEdit={handleEdit}
             onDelete={handleDelete}
@@ -163,6 +169,7 @@ function WebPage() {
           </div>
         </div>
       )}
+      {scheduling.dialog}
       {isError && toast.error(error.message)}
     </div>
   );

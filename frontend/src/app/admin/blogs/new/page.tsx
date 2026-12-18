@@ -13,6 +13,7 @@ const BlogEditor = dynamic(() => import("@/components/admin/BlogEditor"), {
 });
 import ImageUploader from "@/components/admin/ImageUploader";
 import OpenGraphManager from "@/components/admin/OpenGraphManager";
+import CreateAndScheduleButton, { BLOG_CREATE } from "@/components/admin/schedules/CreateAndScheduleButton";
 import { X, Layout, Search, Settings, Link } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -569,6 +570,16 @@ export default function CreateBlog() {
             </Tabs>
 
             <div className="flex items-center justify-end gap-3 pt-6 border-t border-slate-100">
+              <CreateAndScheduleButton
+                section={BLOG_CREATE}
+                className="h-9 mr-auto"
+                getData={async () => {
+                  // Same checks and values as the Create button (onSubmit).
+                  if (!(await form.trigger())) return null;
+                  const parsed = formSchema.safeParse(form.getValues());
+                  return parsed.success ? { ...parsed.data } : null;
+                }}
+              />
               <Button 
                 type="button" 
                 variant="ghost" 

@@ -3,6 +3,9 @@ import { destinationAdapter } from "./destination.adapter.js";
 import { categoryAdapter } from "./category.adapter.js";
 import { customizedAdapter } from "./customized.adapter.js";
 import { destinationSeoAdapter } from "./destinationSeo.adapter.js";
+import { blogAdapter, newsAdapter } from "./article.adapter.js";
+import { webPageAdapter } from "./webPage.adapter.js";
+import { visaAdapter } from "./visa.adapter.js";
 
 // One adapter per module. Adding blogs/news later = one new adapter here.
 const ADAPTERS = {
@@ -11,6 +14,10 @@ const ADAPTERS = {
   category: categoryAdapter,
   customized: customizedAdapter,
   "destination-seo": destinationSeoAdapter,
+  blog: blogAdapter,
+  news: newsAdapter,
+  webpage: webPageAdapter,
+  visa: visaAdapter,
 };
 
 export const getAdapter = (module) => ADAPTERS[module] || null;

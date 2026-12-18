@@ -82,6 +82,10 @@ export default function SaveAndScheduleButton({
       for (const e of errors || []) toast.warning(e, { duration: 10000 });
       queryClient.invalidateQueries({ queryKey: ["packages"] });
       queryClient.invalidateQueries({ queryKey: ["customizedpackage"] });
+      queryClient.invalidateQueries({ queryKey: ["blogs"] });
+      queryClient.invalidateQueries({ queryKey: ["all-news"] });
+      queryClient.invalidateQueries({ queryKey: ["webpage"] });
+      queryClient.invalidateQueries({ queryKey: ["visa"] });
       queryClient.invalidateQueries({ queryKey: ["all-destinationSeo"] });
       queryClient.invalidateQueries({ queryKey: ["schedules"] });
       setOpen(false);

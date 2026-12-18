@@ -69,6 +69,10 @@ export const MODULE_LABELS: Record<string, string> = {
   destination: "Destination",
   "destination-seo": "Destinations Meta",
   category: "Category",
+  blog: "Blog",
+  news: "News",
+  webpage: "WebPage",
+  visa: "Visa",
 };
 
 // Words per section: categories are Activated / Deactivated, the rest
@@ -107,12 +111,23 @@ const MODULE_WORDS: Record<string, Partial<ActionWords>> = {
     draft: "Inactive (hidden from the website)",
     unpublishHint: "(hide from the website)",
   },
+  visa: {
+    Publish: "Activate",
+    Unpublish: "Deactivate",
+    Publishes: "Activates",
+    Unpublishes: "Deactivates",
+    Published: "Activated",
+    Unpublished: "Deactivated",
+    live: "Active (shown on the website)",
+    draft: "Inactive (hidden from the website)",
+    unpublishHint: "(hide from the website)",
+  },
 };
 export const actionWords = (module?: string): ActionWords => ({ ...DEFAULT_WORDS, ...(module ? MODULE_WORDS[module] : {}) });
 // Sections where only admins may schedule (none today; kept for future use).
 export const ADMIN_ONLY_MODULES: string[] = [];
 // Sections whose content changes can be scheduled (and so have saved copies).
-export const CONTENT_MODULES = ["package", "customized", "destination", "category", "destination-seo"];
+export const CONTENT_MODULES = ["package", "customized", "destination", "category", "destination-seo", "blog", "news", "webpage", "visa"];
 // Sections without a draft/published status (no publish / unpublish schedules).
 export const STATUSLESS_MODULES = ["destination-seo"];
 

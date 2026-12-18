@@ -22,6 +22,7 @@ const BlogEditor = dynamic(() => import("@/components/admin/BlogEditor"), {
   ssr: false,
 });
 import OpenGraphManager from "@/components/admin/OpenGraphManager";
+import SaveAndScheduleButton from "@/components/admin/schedules/SaveAndScheduleButton";
 
 const formSchema = z.object({
   title: z.string().min(2, { message: "Title must be at least 2 characters." }),
@@ -606,6 +607,20 @@ export default function EditBlog() {
             </Tabs>
 
             <div className="flex items-center justify-end gap-3 pt-6 border-t border-slate-100">
+              {blog?._id && (
+                <SaveAndScheduleButton
+                  module="blog"
+                  itemId={blog._id}
+                  isDraft={blog.status !== "published"}
+                  className="h-9 mr-auto"
+                  getData={async () => {
+                    // Exactly what the Update button sends (onSubmit).
+                    if (!(await form.trigger())) return null;
+                    const parsed = formSchema.safeParse(form.getValues());
+                    return parsed.success ? { ...parsed.data } : null;
+                  }}
+                />
+              )}
               <Button 
                 type="button" 
                 variant="ghost" 

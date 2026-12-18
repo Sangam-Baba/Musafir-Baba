@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Edit, Trash2, ExternalLink } from "lucide-react";
 import { motion } from "framer-motion";
+import type { ReactNode } from "react";
 
 type Blog = {
   slug: string;
@@ -21,6 +22,9 @@ type Blog = {
   url: string;
   previewUrl: string;
   status?: string;
+  // Optional extras (scheduled publishing): shown under Status and before Edit.
+  statusExtra?: ReactNode;
+  actionsExtra?: ReactNode;
 };
 
 interface BlogTableProps {
@@ -68,6 +72,7 @@ export default function ListTable({ blogs, onEdit, onDelete }: BlogTableProps) {
                   }`}>
                     {blog.status || "Draft"}
                   </span>
+                  {blog.statusExtra}
                 </TableCell>
                 <TableCell className="py-1 px-1 text-center">
                   <a
@@ -92,6 +97,7 @@ export default function ListTable({ blogs, onEdit, onDelete }: BlogTableProps) {
                   </a>
                 </TableCell>
                 <TableCell className="py-1 px-4 text-right space-x-1">
+                  {blog.actionsExtra}
                   <Button
                     variant="ghost"
                     size="sm"
@@ -132,8 +138,10 @@ export default function ListTable({ blogs, onEdit, onDelete }: BlogTableProps) {
                   {blog.status || "Draft"}
                 </span>
               </div>
+              {blog.statusExtra}
               
               <div className="flex gap-2 pt-2 border-t border-slate-50">
+                {blog.actionsExtra}
                 <a
                   href={blog.url}
                   target="_blank"

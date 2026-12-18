@@ -136,7 +136,7 @@ export async function restoreVersion({ versionId, email, note = "", actor, meta 
   // 2. Write only if nothing changed since it was read.
   let after;
   try {
-    after = await adapter.restoreContent({ targetId: version.targetId, changes: diff.changes, expectUpdatedAt: before.updatedAt });
+    after = await adapter.restoreContent({ targetId: version.targetId, changes: diff.changes, expectUpdatedAt: before.updatedAt, before });
   } catch (error) {
     await ContentVersion.deleteOne({ _id: backup._id }).catch(() => {});
     throw new ScheduleError(400, `The saved copy couldn't be restored: ${error.message}. Nothing was changed.`);

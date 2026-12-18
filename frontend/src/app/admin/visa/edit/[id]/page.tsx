@@ -37,6 +37,8 @@ import { ExternalLink } from "lucide-react";
 import { FleetPage, FleetPill, fleetTone } from "@/components/admin/fleet/FleetUI";
 import { VisaPageHeader, VisaAdminTabsList, VisaTabPanel, VisaSaveBar, VisaCollapsibleEditor, VisaSmallEditor } from "@/components/admin/visa/VisaAdminUI";
 import { VisaTabConfigItem, resolveVisaTabsConfig, toSavedTabsConfig } from "@/lib/visaTabs";
+import SaveAndScheduleButton from "@/components/admin/schedules/SaveAndScheduleButton";
+import { visaPayload } from "@/components/admin/schedules/visaPayload";
 
 async function updateVisa(values: Visa, accessToken: string, id: string) {
   const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/visa/${id}`, {
@@ -1441,6 +1443,19 @@ export default function CreateVisaPage() {
             </Tabs>
 
             <VisaSaveBar hint="Changes in every tab are saved together.">
+              {id && (
+                <SaveAndScheduleButton
+                  module="visa"
+                  itemId={id}
+                  isDraft={(data as any)?.isActive !== true}
+                  className="h-8 mr-2"
+                  getData={async () => {
+                    // Same checks and values as "Update Visa" (onSubmit).
+                    if (!(await form.trigger())) return null;
+                    return visaPayload(form.getValues(), tabsTouched, tabsConfig);
+                  }}
+                />
+              )}
               <Button size="sm" type="submit" className="h-8 px-5 text-[12px] font-semibold bg-[#FE5300] hover:bg-[#e44a00]" disabled={mutation.isPending}>
                 {mutation.isPending ? "Updating..." : "Update Visa"}
               </Button>

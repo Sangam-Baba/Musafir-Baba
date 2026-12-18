@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Edit, Trash2, ExternalLink, MapPin } from "lucide-react";
 import { motion } from "framer-motion";
+import type { ReactNode } from "react";
 interface WebPage {
   title: string;
   id: string;
@@ -19,6 +20,9 @@ interface WebPage {
   parent: string;
   url: string;
   previewUrl: string;
+  // Optional extras (scheduled publishing): shown under Status and before Edit.
+  statusExtra?: ReactNode;
+  actionsExtra?: ReactNode;
 }
 
 interface WebpageTableProps {
@@ -69,6 +73,7 @@ export default function PageListt({
                   }`}>
                     {cat.status}
                   </span>
+                  {cat.statusExtra}
                 </TableCell>
                 <TableCell className="py-1 px-1 text-center">
                   <a
@@ -82,6 +87,7 @@ export default function PageListt({
                   </a>
                 </TableCell>
                 <TableCell className="py-1 px-4 text-right space-x-1">
+                  {cat.actionsExtra}
                   <Button
                     variant="ghost"
                     size="sm"
@@ -122,6 +128,7 @@ export default function PageListt({
                   {cat.status}
                 </span>
               </div>
+              {cat.statusExtra}
               
               <div className="flex items-center gap-4 text-[11px] font-medium text-slate-500">
                 <div className="flex items-center gap-1">
@@ -131,6 +138,7 @@ export default function PageListt({
               </div>
 
               <div className="flex gap-2 pt-2 border-t border-slate-50">
+                {cat.actionsExtra}
                 <a
                   href={cat.url}
                   target="_blank"
