@@ -278,9 +278,17 @@ export default async function BlogDetailPage({
                   />
                 </div>
                 <div className="flex flex-col">
-                  <Link href={`/author/${blog.author?.slug}`} className="font-bold text-lg text-gray-900 hover:text-[#FE5300] transition-colors leading-tight">
-                    {blog.author?.name}
-                  </Link>
+                  {/* Linked only when the author exists: a missing one used to
+                      make a broken /author/undefined link */}
+                  {blog.author?.slug ? (
+                    <Link href={`/author/${blog.author.slug}`} className="font-bold text-lg text-gray-900 hover:text-[#FE5300] transition-colors leading-tight">
+                      {blog.author?.name}
+                    </Link>
+                  ) : (
+                    <span className="font-bold text-lg text-gray-900 leading-tight">
+                      {blog.author?.name}
+                    </span>
+                  )}
                   <span className="text-xs text-gray-500 font-medium mb-1.5">Author</span>
                   {blog.author?.socialLinks && blog.author.socialLinks.length > 0 && (
                     <div className="flex items-center gap-2.5">

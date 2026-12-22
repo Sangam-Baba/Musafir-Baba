@@ -65,6 +65,20 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
+        // Every old child URL of the singular slug (e.g. /holidays/honeymoon-package/kerala,
+        // a 404 in the site audit) moves to the same path under the real category
+        source: "/holidays/honeymoon-package/:path+",
+        destination: "/holidays/honeymoon-packages/:path+",
+        permanent: true,
+      },
+      {
+        // A schemeless "musafirbaba.com" link once resolved under rental pages
+        // (e.g. /rental/car/delhi/musafirbaba.com, a 404 in the site audit)
+        source: "/rental/:path+/:junk(musafirbaba\\.com|www\\.musafirbaba\\.com)",
+        destination: "/rental",
+        permanent: true,
+      },
+      {
         source: "/dubai-visa-checklist-for-first-time-travellers",
         destination: "/blog/dubai-visa-checklist-for-first-time-travellers",
         permanent: true,

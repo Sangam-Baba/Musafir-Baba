@@ -9,6 +9,7 @@ import Script from "next/script";
 import ReadMore from "@/components/common/ReadMore";
 import Image from "next/image";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Travel Blog - Guides, Tips & Travel Inspiration",
@@ -49,6 +50,15 @@ async function getBlogs(page: number, category?: string) {
     },
   );
 
+  // The backend answers 404 "Invalid category" only for a ?category= slug
+  // that does not exist (e.g. the deleted test category testing-1): that
+  // view is a 404, not an empty 200 page. Any other failure keeps the
+  // fallback below.
+  if (res.status === 404 && category) {
+    const body = await res.json().catch(() => null);
+    if (body?.message === "Invalid category") return { invalidCategory: true, data: [], pages: 0 };
+  }
+
   if (!res.ok) {
     // A transient backend blip during build used to throw here and crash
     // the entire static export (all pages), not just this one. `blogs`
@@ -70,6 +80,7 @@ export default async function BlogPage({
   const { page = "1" } = (await searchParams) || "1";
   const CurrPage = Number(page);
   const data = await getBlogs(CurrPage, category);
+  if (data?.invalidCategory) notFound();
   const blogs = data?.data;
   const totalPages = data?.pages;
 
