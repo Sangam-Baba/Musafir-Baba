@@ -176,9 +176,14 @@ export default async function NewsDetailPage({
             <div className="flex flex-wrap gap-4 text-sm text-gray-600 items-center">
               <span className="flex items-center gap-2 ">
                 <User size={16} />
-                <Link href={`/author/${news.author?.slug}`}>
-                  {news.author?.name}
-                </Link>
+                {/* Linked only when the author exists (no /author/undefined) */}
+                {news.author?.slug ? (
+                  <Link href={`/author/${news.author.slug}`}>
+                    {news.author?.name}
+                  </Link>
+                ) : (
+                  <span>{news.author?.name}</span>
+                )}
               </span>
               <span>
                 📅{" "}

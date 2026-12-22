@@ -1,6 +1,7 @@
 import BlogCard from "@/components/custom/BlogCard";
 import Breadcrumb from "@/components/common/Breadcrumb";
 import Image from "next/image";
+import { notFound } from "next/navigation";
 
 interface coverImage {
   url: string;
@@ -56,6 +57,9 @@ export async function generateMetadata({
 }) {
   const { slug: author } = await params;
   const authorData = await getAuthor(author);
+  // Unknown author (e.g. an old /author/undefined link): the page below
+  // answers 404, so the metadata must not read a missing record either
+  if (!authorData) return { title: "Not Found" };
   return {
     title: `${authorData.name}`,
     description: `${authorData.about}`,
@@ -79,9 +83,12 @@ export default async function AuthorPage({
 }) {
   const { slug: author } = await params;
 
+  // No such author: a proper 404 instead of a crash (500) on authorData.name
+  const authorData = await getAuthor(author);
+  if (!authorData) notFound();
+
   const blogs = await getBlogs(author);
   const news = await getNews(author);
-  const authorData = await getAuthor(author);
 
   return (
     <section className="w-full ">
