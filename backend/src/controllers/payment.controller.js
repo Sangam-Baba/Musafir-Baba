@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import mongoose from "mongoose";
 import { Booking } from "../models/Booking.js";
 import { MembershipBooking } from "../models/membershipBooking.js";
 import { CustomizedBookings } from "../models/CustomizedBookings.js";
@@ -36,22 +37,89 @@ function generateHash({
 
   return crypto.createHash("sha512").update(hashString).digest("hex");
 }
-// API to initiate payment
-export const createPayemnt = (req, res) => {
-  const {
-    txnid,
-    amount,
-    productinfo,
-    firstname,
-    email,
-    phone,
-    udf1,
-    surl,
-    furl,
-  } = req.body;
+// Which record a website payment is for, keyed by the PayU success callback
+// the page asks for. `bounds` gives the amounts this record may be charged
+// today -- the pages charge 25% (package partial payment) up to the total,
+// and membership adds 5% GST on top of the stored price in the browser.
+const PAYMENT_TARGETS = {
+  success: {
+    failure: "failure",
+    model: Booking,
+    owner: "user",
+    bounds: (r) => [r.totalPrice * 0.25, r.totalPrice],
+  },
+  "success-membership": {
+    failure: "failure-membership",
+    model: MembershipBooking,
+    owner: "userId",
+    bounds: (r) => [r.amount, r.amount * 1.05],
+  },
+  "success-customized": {
+    failure: "failure-customized",
+    model: CustomizedBookings,
+    owner: "userId",
+    bounds: (r) => [r.finalPrice * 0.25, r.finalPrice],
+  },
+  "success-customized-tour": {
+    failure: "failure-customized-tour",
+    model: CustomizedTourBooking,
+    owner: "userId",
+    bounds: (r) => [r.totalPrice * 0.25, r.totalPrice],
+  },
+  "success-vehicle": {
+    failure: "failure-vehicle",
+    model: VehicleBooking,
+    owner: "userId",
+    bounds: (r) => [r.totalPrice, r.totalPrice],
+  },
+  "success-visa": {
+    failure: "failure-visa",
+    model: VisaApplication,
+    owner: "userId",
+    bounds: (r) => [r.totalCost, r.totalCost],
+  },
+};
+
+// No real booking on the site costs this little; card testers use ₹1–₹10.
+const MIN_PAYMENT_AMOUNT = Number(process.env.PAYMENT_MIN_AMOUNT) || 100;
+// Rounding slack (Math.ceil / Math.floor / toFixed in the pages).
+const AMOUNT_SLACK = 2;
+
+function parseCallbackUrl(value) {
+  try {
+    return new URL(String(value));
+  } catch {
+    return null;
+  }
+}
+
+// Hosts PayU may send the customer back to: this API itself.
+function allowedCallbackHosts(req) {
+  const hosts = new Set([req.get("host")]);
+  const forwarded = req.get("x-forwarded-host");
+  if (forwarded) hosts.add(forwarded.split(",")[0].trim());
+  const backend = parseCallbackUrl(process.env.BACKEND_URL);
+  if (backend) hosts.add(backend.host);
+  // Escape hatch: comma-separated extra hosts, e.g. "api.example.com".
+  for (const h of (process.env.PAYMENT_CALLBACK_HOSTS || "").split(",")) {
+    if (h.trim()) hosts.add(h.trim());
+  }
+  return hosts;
+}
+
+function newTxnId() {
+  return `MB${Date.now()}${crypto.randomInt(1000, 10000)}`;
+}
+
+// API to initiate payment (website). The PayU hash is only issued for a real,
+// unpaid record owned by the caller, at an amount that record can cost, with
+// callbacks pointing back at this API -- otherwise this endpoint would sign
+// any amount for anyone (it was used for card testing).
+export const createPayemnt = async (req, res) => {
+  const { amount, productinfo, firstname, email, phone, udf1, surl, furl } =
+    req.body || {};
 
   if (
-    !txnid ||
     !amount ||
     !productinfo ||
     !firstname ||
@@ -62,6 +130,63 @@ export const createPayemnt = (req, res) => {
   ) {
     return res.status(400).json({ error: "Missing required fields" });
   }
+
+  // 1. Callbacks must be this API's own /payment/<success>, /payment/<failure>.
+  const success = parseCallbackUrl(surl);
+  const failure = parseCallbackUrl(furl);
+  const successMatch = success?.pathname.match(/\/payment\/([a-z-]+)$/);
+  const target = successMatch && PAYMENT_TARGETS[successMatch[1]];
+  const hosts = allowedCallbackHosts(req);
+  if (
+    !target ||
+    !failure ||
+    !hosts.has(success.host) ||
+    failure.host !== success.host ||
+    failure.pathname !==
+      success.pathname.replace(/[a-z-]+$/, target.failure)
+  ) {
+    console.warn("[payment] rejected callback urls", { surl, furl, user: req.user?.sub });
+    return res.status(400).json({ error: "Invalid payment request" });
+  }
+
+  try {
+    // 2. The record exists, belongs to the caller, and is not paid already.
+    if (!mongoose.isValidObjectId(udf1)) {
+      return res.status(400).json({ error: "Invalid payment request" });
+    }
+    const record = await target.model.findById(udf1).lean().exec();
+    if (!record) {
+      return res.status(404).json({ error: "Booking not found" });
+    }
+    const isAdmin = ["admin", "superadmin"].includes(req.user?.role);
+    const owner = record[target.owner];
+    // Visa applications can be saved before login and have no owner yet.
+    if (owner && !isAdmin && String(owner) !== String(req.user?.sub)) {
+      console.warn("[payment] booking not owned by caller", { udf1, user: req.user?.sub });
+      return res.status(403).json({ error: "Invalid payment request" });
+    }
+    if (record.paymentInfo?.status === "Paid") {
+      return res.status(409).json({ error: "This booking is already paid" });
+    }
+
+    // 3. The amount is one this record can cost.
+    const value = Number(amount);
+    const [low, high] = target.bounds(record).map(Number);
+    const outOfRange =
+      Number.isFinite(low) && Number.isFinite(high) && high > 0
+        ? value < low - AMOUNT_SLACK || value > high + AMOUNT_SLACK
+        : false;
+    if (!Number.isFinite(value) || value < MIN_PAYMENT_AMOUNT || outOfRange) {
+      console.warn("[payment] rejected amount", { udf1, amount, low, high, user: req.user?.sub });
+      return res.status(400).json({ error: "Invalid payment amount" });
+    }
+  } catch (error) {
+    console.error("Create Payment Error:", error.message);
+    return res.status(500).json({ error: "Server Error" });
+  }
+
+  // 4. txnid is issued here, never taken from the browser.
+  const txnid = newTxnId();
 
   const hash = generateHash({
     txnid,
