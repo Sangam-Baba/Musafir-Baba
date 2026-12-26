@@ -6,7 +6,7 @@ import { Navbar } from "../common/Navbar";
 import { useUIStore } from "@/store/useUIStore";
 import { Button } from "../ui/button";
 import Link from "next/link";
-import { PAY_NOW_URL } from "@/config/payments";
+import { PAY_NOW_ENABLED, PAY_NOW_URL } from "@/config/payments";
 import { AccountIcon } from "./AccountIcon";
 import type { NavItemView } from "@/lib/navMenu/types";
 
@@ -61,14 +61,16 @@ export default function Sidebar({ navItems }: { navItems: NavItemView[] }) {
         <nav className="px-4 py-2">
           <Navbar items={navItems} onClose={closeSidebar} mobile />
         </nav>
-        <Button
-          asChild
-          className="mx-4 my-2 md:hidden bg-gradient-to-r from-[#eb3b23] to-[#f8b914] hover:bg-[#FE5300] text-white"
-        >
-          <Link href={PAY_NOW_URL}>
-            Pay Now
-          </Link>
-        </Button>
+        {PAY_NOW_ENABLED && (
+          <Button
+            asChild
+            className="mx-4 my-2 md:hidden bg-gradient-to-r from-[#eb3b23] to-[#f8b914] hover:bg-[#FE5300] text-white"
+          >
+            <Link href={PAY_NOW_URL}>
+              Pay Now
+            </Link>
+          </Button>
+        )}
       </aside>
 
       {/* For larger screens, keep the rest clickable/hidden by overlay; layout uses absolute overlay above */}
