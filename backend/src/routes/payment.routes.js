@@ -20,6 +20,7 @@ import { Router } from "express";
 import isAuthenticated from "../middleware/auth.middleware.js";
 import authorizedRoles from "../middleware/roleCheck.middleware.js";
 import { isRiderAuthenticated } from "../middleware/riderAuth.middleware.js";
+import { paymentRateLimit } from "../middleware/paymentRateLimit.middleware.js";
 
 const paymentRoute = Router();
 
@@ -27,6 +28,7 @@ paymentRoute.post(
   "/",
   isAuthenticated,
   authorizedRoles(["user", "admin", "superadmin"]),
+  paymentRateLimit("payment-start", (req) => req.user?.sub),
   createPayemnt,
 );
 paymentRoute.post("/success", verifySuccessPayment);
@@ -52,7 +54,12 @@ paymentRoute.post("/failure-visa", verifyVisaFailurePayment);
 
 paymentRoute.post("/success-ride", verifyRideSuccessPayment);
 paymentRoute.post("/failure-ride", verifyRideFailurePayment);
-paymentRoute.post("/ride", isRiderAuthenticated, createRidePayment);
+paymentRoute.post(
+  "/ride",
+  isRiderAuthenticated,
+  paymentRateLimit("ride-payment-start", (req) => req.riderId && String(req.riderId)),
+  createRidePayment,
+);
 
 export default paymentRoute;
 
