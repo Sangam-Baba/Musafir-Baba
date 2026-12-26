@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { ChevronDown, Loader2 } from "lucide-react";
+import { ChevronDown, Loader2, ShieldAlert } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import {
   Sidebar,
   SidebarContent,
@@ -83,6 +84,23 @@ export function AdminSidebar() {
     setPendingHref(null);
   }, [pathname]);
 
+  // "PayU Monitor" is for named accounts only (backend: PAYU_MONITOR_EMAILS),
+  // so it is not in NAV_GROUPS (which also feeds the staff-permission form);
+  // the backend says whether this login may see it.
+  const accessToken = useAdminAuthStore((s) => s.accessToken);
+  const { data: payuMonitorAllowed } = useQuery({
+    queryKey: ["payu-monitor-access", accessToken],
+    enabled: !!accessToken,
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/payu-monitor/access`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      return res.ok;
+    },
+  });
+
   const filteredNavGroups = NAV_GROUPS.map((group) => ({
     ...group,
     items: group.items.filter((item) => {
@@ -99,6 +117,16 @@ export function AdminSidebar() {
       return canSee(item.permission) && !(item as any).hideInSidebar;
     }),
   })).filter((group) => group.items.length > 0);
+
+  if (payuMonitorAllowed && filteredNavGroups.length) {
+    const target =
+      filteredNavGroups.find((g) => g.items.some((i) => i.href === "/admin/auth-logs")) ??
+      filteredNavGroups[filteredNavGroups.length - 1];
+    target.items = [
+      ...target.items,
+      { label: "PayU Monitor", href: "/admin/payu-monitor", icon: ShieldAlert, permission: "payu-monitor" } as (typeof target.items)[number],
+    ];
+  }
   return (
     <Sidebar variant="inset" collapsible="icon" className="border-r-0 bg-transparent">
       <SidebarHeader className="flex h-14 flex-row items-center gap-2.5 rounded-t-xl border-b border-slate-200/70 bg-white px-4 dark:border-slate-800 dark:bg-slate-900 group-data-[collapsible=icon]:px-2">
