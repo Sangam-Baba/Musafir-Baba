@@ -32,7 +32,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { CONTACT_INFO, getWhatsAppLink } from "@/config/contact";
-import { PAY_NOW_URL } from "@/config/payments";
+import { PAY_NOW_ENABLED, PAY_NOW_URL } from "@/config/payments";
 
 // Routes where the white nav bar sticks on desktop. Allow-list on purpose:
 // package / visa / rental detail pages, blog posts, bookings, payment,
@@ -210,15 +210,17 @@ export default function Header({ navItems }: { navItems: NavItemView[] }) {
               </Tooltip>
 
               <div className="flex items-center gap-3 ml-2">
-                <Button
-                  asChild
-                  className="hidden md:flex h-8 px-4 rounded-md font-bold text-[#d35400] bg-white hover:bg-gray-100 transition-all shadow-sm flex items-center gap-1.5"
-                >
-                  <Link href={PAY_NOW_URL}>
-                    <CreditCard className="w-3.5 h-3.5" />
-                    <span>Pay Now</span>
-                  </Link>
-                </Button>
+                {PAY_NOW_ENABLED && (
+                  <Button
+                    asChild
+                    className="hidden md:flex h-8 px-4 rounded-md font-bold text-[#d35400] bg-white hover:bg-gray-100 transition-all shadow-sm flex items-center gap-1.5"
+                  >
+                    <Link href={PAY_NOW_URL}>
+                      <CreditCard className="w-3.5 h-3.5" />
+                      <span>Pay Now</span>
+                    </Link>
+                  </Button>
+                )}
 
                 <AccountIcon />
               </div>
