@@ -24,6 +24,7 @@ import {
   config,
   handlePayuReturn,
   newPublicRef,
+  newReference,
   newTxnId,
   pauseState,
   recheck,
@@ -112,14 +113,25 @@ router.post(
       if (await checkBreaker(cfg)) return refuse(res, 503, CLOSED_MESSAGE, { closed: true });
 
       // 6. Record first, then sign
-      const payment = await QuickPayment.create({
-        ...v,
-        txnid: newTxnId(),
-        publicRef: newPublicRef(),
-        ip,
-        userAgent: String(req.get("user-agent") || "").slice(0, 300),
-      });
-      console.log("[quick-pay] started", { txnid: payment.txnid, amount: payment.amount, ip });
+      let payment;
+      for (let attempt = 0; !payment; attempt++) {
+        try {
+          const now = new Date();
+          payment = await QuickPayment.create({
+            ...v,
+            reference: newReference(now),
+            txnid: newTxnId(),
+            publicRef: newPublicRef(),
+            sentToPayuAt: now,
+            events: [{ at: now, type: "started", note: `Sent to PayU (${ip})` }],
+            ip,
+            userAgent: String(req.get("user-agent") || "").slice(0, 300),
+          });
+        } catch (e) {
+          if (e?.code !== 11000 || attempt >= 4) throw e; // retry only a duplicate id
+        }
+      }
+      console.log("[quick-pay] started", { reference: payment.reference, txnid: payment.txnid, amount: payment.amount, ip });
       return res.json({ success: true, ref: payment.publicRef, ...checkoutFields(payment, callbackUrl(req)) });
     } catch (e) {
       console.error("[quick-pay] start failed:", e.message);
@@ -148,7 +160,8 @@ router.get("/status/:ref", async (req, res) => {
     if (!p) return refuse(res, 404, "Not found");
     // Customer closed PayU, or the return is still on its way: ask PayU (at most every 20 seconds).
     const stale = !p.lastCheckedAt || Date.now() - new Date(p.lastCheckedAt).getTime() > 20 * 1000;
-    if (p.status === "Pending" && stale && Date.now() - new Date(p.createdAt).getTime() > 15 * 1000) {
+    const unconfirmedPaid = p.status === "Paid" && !p.confirmedWithPayu;
+    if ((p.status === "Pending" || unconfirmedPaid) && stale && Date.now() - new Date(p.createdAt).getTime() > 15 * 1000) {
       p = await recheck(p);
     }
     res.set("Cache-Control", "no-store");
@@ -158,9 +171,16 @@ router.get("/status/:ref", async (req, res) => {
         status: p.status,
         amount: p.amount,
         purpose: p.purpose,
-        reference: p.txnid,
+        name: p.name,
+        reference: p.reference || p.txnid, // Musafir Baba payment ID
+        txnid: p.txnid,
+        payuId: p.mihpayid || null,
+        mode: p.payu?.mode || p.mode || null,
+        bankcode: p.payu?.bankcode || null,
+        bankRef: p.payu?.bankRef || p.bankRef || null,
         createdAt: p.createdAt,
         paidAt: p.paidAt || null,
+        updatedAt: p.updatedAt,
       },
     });
   } catch (e) {
@@ -197,13 +217,13 @@ admin.use(isAuthenticated, onlyOwner);
 admin.get("/overview", async (req, res) => {
   try {
     const cfg = config();
-    const status = ["Pending", "Paid", "Failed"].includes(req.query.status) ? req.query.status : undefined;
+    const status = ["Pending", "Paid", "Failed", "Cancelled"].includes(req.query.status) ? req.query.status : undefined;
     const q = String(req.query.q || "").trim().slice(0, 60);
     const filter = {};
     if (status) filter.status = status;
     if (q) {
       const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-      filter.$or = [{ name: rx }, { phone: rx }, { email: rx }, { txnid: rx }, { purpose: rx }, { mihpayid: rx }];
+      filter.$or = [{ reference: rx }, { name: rx }, { phone: rx }, { email: rx }, { txnid: rx }, { purpose: rx }, { mihpayid: rx }, { "payu.bankRef": rx }];
     }
     const dayAgo = new Date(Date.now() - 24 * 3600e3);
     const tenAgo = new Date(Date.now() - 10 * 60e3);
@@ -216,7 +236,7 @@ admin.get("/overview", async (req, res) => {
         { $group: { _id: "$status", count: { $sum: 1 }, amount: { $sum: "$amount" } } },
       ]),
       QuickPayment.countDocuments({ createdAt: { $gte: tenAgo } }),
-      QuickPayment.countDocuments({ status: "Failed", updatedAt: { $gte: tenAgo } }),
+      QuickPayment.countDocuments({ status: { $in: ["Failed", "Cancelled"] }, updatedAt: { $gte: tenAgo } }),
     ]);
     return res.json({
       success: true,
@@ -239,8 +259,16 @@ admin.get("/overview", async (req, res) => {
         last24Hours: Object.fromEntries(last24.map((g) => [g._id, { count: g.count, amount: g.amount }])),
         rows: rows.map((r) => ({
           id: String(r._id),
+          reference: r.reference || "",
           createdAt: r.createdAt,
+          sentToPayuAt: r.sentToPayuAt || r.createdAt,
+          returnedAt: r.returnedAt || null,
           paidAt: r.paidAt || null,
+          updatedAt: r.updatedAt,
+          payu: r.payu || {},
+          payuStatus: r.payuStatus || "",
+          events: r.events || [],
+          userAgent: r.userAgent || "",
           name: r.name,
           phone: r.phone,
           email: r.email,

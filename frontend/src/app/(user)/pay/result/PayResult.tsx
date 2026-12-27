@@ -1,20 +1,38 @@
 "use client";
 
 // Where PayU's return lands (via /api/quick-pay/payu/return). Shows what the
-// backend recorded; while a payment is still Pending it asks again for up to
-// about two minutes (the backend re-checks with PayU itself).
+// backend recorded, as a receipt. While a payment is still Pending it asks
+// again for about two minutes (the backend re-checks with PayU itself).
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle, Clock, Loader2, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, Loader2, Printer, RotateCcw, XCircle, Ban } from "lucide-react";
 
 const API = process.env.NEXT_PUBLIC_BASE_URL;
 const POLL_MS = 5000;
 const MAX_POLLS = 24;
 
-type Status = { status: "Pending" | "Paid" | "Failed"; amount: number; purpose: string; reference: string; paidAt: string | null };
+type Status = {
+  status: "Pending" | "Paid" | "Failed" | "Cancelled";
+  amount: number;
+  purpose: string;
+  name: string;
+  reference: string;
+  txnid: string;
+  payuId: string | null;
+  mode: string | null;
+  bankcode: string | null;
+  bankRef: string | null;
+  createdAt: string;
+  paidAt: string | null;
+  updatedAt: string;
+};
 
-const inr = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+const inr = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const ist = (iso: string) =>
+  new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true }) + " IST";
+const MODES: Record<string, string> = { CC: "Credit card", DC: "Debit card", NB: "Net banking", UPI: "UPI", CASH: "Wallet", EMI: "EMI", BNPL: "Pay later" };
+const method = (d: Status) => (d.mode ? `${MODES[d.mode] || d.mode}${d.bankcode && d.bankcode !== d.mode ? ` · ${d.bankcode}` : ""}` : null);
 
 export default function PayResult({ reference }: { reference: string }) {
   const [data, setData] = useState<Status | null>(null);
@@ -45,51 +63,75 @@ export default function PayResult({ reference }: { reference: string }) {
     };
   }, [reference, missing]);
 
-  let icon = <Loader2 className="h-16 w-16 animate-spin text-[#FE5300]" />;
-  let title = "Checking your payment…";
-  let text = "This takes a few seconds.";
-  if (missing) {
-    icon = <XCircle className="h-16 w-16 text-gray-400" />;
-    title = "We couldn't find this payment";
-    text = "If money was taken from your account, please contact us with your bank reference.";
-  } else if (data?.status === "Paid") {
-    icon = <CheckCircle className="h-16 w-16 text-green-500" />;
-    title = "Payment successful";
-    text = `Thank you! We have received ${inr(data.amount)}. Our team will confirm with you shortly.`;
-  } else if (data?.status === "Failed") {
-    icon = <XCircle className="h-16 w-16 text-red-500" />;
-    title = "Payment not completed";
-    text = "No money was taken. You can try again, or contact us for help.";
-  } else if (data?.status === "Pending" && polls >= MAX_POLLS) {
-    icon = <Clock className="h-16 w-16 text-amber-500" />;
-    title = "Payment is still processing";
-    text = "Your bank hasn't confirmed it yet. If money was taken, it will show here once confirmed, or our team will contact you.";
-  }
+  const st = data?.status;
+  const gaveUp = st === "Pending" && polls >= MAX_POLLS;
+
+  const view = missing
+    ? { band: "bg-gray-100", icon: <XCircle className="h-14 w-14 text-gray-400" />, title: "We couldn't find this payment", text: "If money was taken from your account, please contact us with your bank reference." }
+    : st === "Paid"
+      ? { band: "bg-emerald-50", icon: <CheckCircle2 className="h-14 w-14 text-emerald-500" />, title: "Payment successful", text: "Thank you! Our team will confirm your booking with you shortly. Keep this payment ID for your records." }
+      : st === "Cancelled"
+        ? { band: "bg-gray-100", icon: <Ban className="h-14 w-14 text-gray-500" />, title: "Payment cancelled", text: "You cancelled the payment, so no money was taken. You can try again whenever you are ready." }
+        : st === "Failed"
+          ? { band: "bg-red-50", icon: <XCircle className="h-14 w-14 text-red-500" />, title: "Payment failed", text: "The payment did not go through and no money was taken. Please try again or use another payment method." }
+          : gaveUp
+            ? { band: "bg-amber-50", icon: <Clock className="h-14 w-14 text-amber-500" />, title: "Payment is still processing", text: "Your bank hasn't confirmed it yet. If money was taken, it will show here once confirmed, and our team will contact you." }
+            : { band: "bg-orange-50", icon: <Loader2 className="h-14 w-14 animate-spin text-[#FE5300]" />, title: "Confirming your payment…", text: "Please wait a few seconds. Don't close this page." };
+
+  const rows: [string, string | null][] = data
+    ? [
+        ["Payment ID", data.reference],
+        ["Amount", inr(data.amount)],
+        ["Payment for", data.purpose],
+        ["Paid by", data.name],
+        ["Method", method(data)],
+        [st === "Paid" ? "Paid on" : "Date", ist(data.paidAt || data.updatedAt || data.createdAt)],
+        ["PayU transaction ID", data.payuId],
+        ["Bank reference", data.bankRef],
+        ["Order ID", data.txnid],
+      ]
+    : [];
 
   return (
-    <div className="min-h-[70vh] flex items-center justify-center bg-gray-50 px-4 py-10">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-lg">
-        <div className="mb-4 flex justify-center">{icon}</div>
-        <h1 className="mb-2 text-2xl font-semibold text-gray-900">{title}</h1>
-        <p className="text-gray-600">{text}</p>
+    <div className="min-h-[70vh] bg-gray-50 px-4 py-10 print:bg-white">
+      <div className="mx-auto w-full max-w-md overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+        <div className={`flex flex-col items-center px-6 pb-6 pt-8 text-center ${view.band}`}>
+          {view.icon}
+          <h1 className="mt-3 text-xl font-bold text-gray-900">{view.title}</h1>
+          {data && !missing && <p className="mt-1 text-3xl font-black tabular-nums text-gray-900">{inr(data.amount)}</p>}
+          <p className="mt-2 text-sm text-gray-600">{view.text}</p>
+        </div>
 
         {data && !missing && (
-          <dl className="mt-6 space-y-1.5 rounded-lg bg-gray-50 p-4 text-left text-sm">
-            <div className="flex justify-between gap-4"><dt className="text-gray-500">Amount</dt><dd className="font-medium">{inr(data.amount)}</dd></div>
-            <div className="flex justify-between gap-4"><dt className="text-gray-500">For</dt><dd className="text-right font-medium">{data.purpose}</dd></div>
-            <div className="flex justify-between gap-4"><dt className="text-gray-500">Reference</dt><dd className="font-mono text-xs">{data.reference}</dd></div>
+          <dl className="divide-y divide-gray-100 px-6 text-sm">
+            {rows
+              .filter(([, v]) => v)
+              .map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-4 py-3">
+                  <dt className="text-gray-500">{k}</dt>
+                  <dd className={`text-right font-medium text-gray-900 ${k === "Payment ID" || k.includes("ID") ? "font-mono text-[13px]" : ""}`}>{v}</dd>
+                </div>
+              ))}
           </dl>
         )}
 
-        <div className="mt-6 flex flex-col gap-3">
-          {data?.status === "Failed" && (
-            <Link href="/pay" className="w-full rounded-lg bg-gradient-to-r from-[#eb3b23] to-[#f8b914] px-4 py-2.5 font-medium text-white">
-              Try again
+        <div className="flex flex-col gap-2.5 border-t border-gray-100 p-6 print:hidden">
+          {(st === "Failed" || st === "Cancelled") && (
+            <Link href="/pay" className="flex h-11 items-center justify-center gap-2 rounded-lg bg-[#FE5300] font-semibold text-white hover:bg-[#e64a00]">
+              <RotateCcw className="h-4 w-4" /> Try again
             </Link>
           )}
-          <Link href="/" className="w-full rounded-lg border px-4 py-2.5 font-medium text-gray-700 hover:bg-gray-50">
+          {st === "Paid" && (
+            <button onClick={() => window.print()} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-gray-300 font-semibold text-gray-700 hover:bg-gray-50">
+              <Printer className="h-4 w-4" /> Print / save receipt
+            </button>
+          )}
+          <Link href="/" className="flex h-11 items-center justify-center rounded-lg border border-gray-200 font-medium text-gray-600 hover:bg-gray-50">
             Back to home
           </Link>
+          <p className="mt-1 text-center text-xs text-gray-400">
+            Questions? Call <a href="tel:+919289602447" className="text-[#FE5300]">+91 92896 02447</a> with your Payment ID.
+          </p>
         </div>
       </div>
     </div>

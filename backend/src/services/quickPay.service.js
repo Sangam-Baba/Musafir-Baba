@@ -193,14 +193,14 @@ export async function checkBreaker(cfg = config(), { countingNewStart = true } =
   const m10 = since(10 * MIN);
   const [starts, failures] = await Promise.all([
     QuickPayment.countDocuments({ createdAt: { $gte: m10 } }),
-    QuickPayment.countDocuments({ status: "Failed", updatedAt: { $gte: m10 } }),
+    QuickPayment.countDocuments({ status: { $in: ["Failed", "Cancelled"] }, updatedAt: { $gte: m10 } }),
   ]);
   if (countingNewStart && starts >= cfg.breakerStarts) {
     await tripBreaker(`${starts} payment starts in 10 minutes (limit ${cfg.breakerStarts})`, cfg);
     return true;
   }
   if (failures >= cfg.breakerFailures) {
-    await tripBreaker(`${failures} failed payments in 10 minutes (limit ${cfg.breakerFailures})`, cfg);
+    await tripBreaker(`${failures} failed or cancelled payments in 10 minutes (limit ${cfg.breakerFailures})`, cfg);
     return true;
   }
   return false;
@@ -215,32 +215,45 @@ const payuInfoUrl = () =>
     : "https://test.payu.in/merchant/postservice.php?form=2";
 const sha512 = (s) => crypto.createHash("sha512").update(s).digest("hex");
 
+
 export const newTxnId = () => `MBPN${Date.now()}${crypto.randomInt(1000, 10000)}`;
 export const newPublicRef = () => crypto.randomBytes(12).toString("hex");
 export const formatAmount = (n) => Number(n).toFixed(2);
 
+// Musafir Baba payment ID: MBP-YYMMDD-XXXXX (IST date + 5 unambiguous characters).
+const REF_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+export function newReference(now = new Date()) {
+  const ist = new Date(now.getTime() + 5.5 * 3600e3).toISOString();
+  const day = ist.slice(2, 4) + ist.slice(5, 7) + ist.slice(8, 10);
+  let tail = "";
+  for (let i = 0; i < 5; i++) tail += REF_CHARS[crypto.randomInt(REF_CHARS.length)];
+  return `MBP-${day}-${tail}`;
+}
+
+// PayU request hash: key|txnid|amount|productinfo|firstname|email|udf1|udf2|udf3|udf4|udf5||||||salt
+function requestHash({ key, txnid, amount, productinfo, firstname, email, udf1 = "", udf2 = "", udf3 = "", udf4 = "", udf5 = "" }, salt) {
+  return sha512([key, txnid, amount, productinfo, firstname, email, udf1, udf2, udf3, udf4, udf5, "", "", "", "", "", salt].join("|"));
+}
+
 export function checkoutFields(payment, callbackUrl) {
-  const key = process.env.PAYU_KEY;
-  const salt = process.env.PAYU_SALT;
-  const amount = formatAmount(payment.amount);
-  const udf1 = String(payment._id);
-  const hash = sha512(
-    `${key}|${payment.txnid}|${amount}|${PRODUCT_INFO}|${payment.name}|${payment.email}|${udf1}||||||||||${salt}`,
-  );
+  const fields = {
+    key: process.env.PAYU_KEY,
+    txnid: payment.txnid,
+    amount: formatAmount(payment.amount),
+    productinfo: PRODUCT_INFO,
+    firstname: payment.name,
+    email: payment.email,
+    udf1: String(payment._id),
+    udf2: payment.reference || "",
+  };
   return {
     payuUrl: `${payuBaseUrl()}/_payment`,
     paymentData: {
-      key,
-      txnid: payment.txnid,
-      amount,
-      productinfo: PRODUCT_INFO,
-      firstname: payment.name,
-      email: payment.email,
+      ...fields,
       phone: payment.phone,
       surl: callbackUrl,
       furl: callbackUrl,
-      hash,
-      udf1,
+      hash: requestHash(fields, process.env.PAYU_SALT),
       service_provider: "payu_paisa",
     },
   };
@@ -257,6 +270,37 @@ function sameHex(a, b) {
   const x = Buffer.from(String(a || "").toLowerCase());
   const y = Buffer.from(String(b || "").toLowerCase());
   return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y);
+}
+
+const str = (v, max = 120) => {
+  const s = v === undefined || v === null ? "" : String(v).trim();
+  return s && s !== "null" && s !== "NA" ? s.slice(0, max) : undefined;
+};
+
+/** The parts of a PayU reply (signed return or verify_payment) we keep. */
+function detailsFrom(t) {
+  if (!t) return {};
+  const card = str(t.cardnum ?? t.card_no, 24);
+  const d = {
+    mode: str(t.mode, 20),
+    bankcode: str(t.bankcode, 30),
+    pgType: str(t.PG_TYPE ?? t.pg_type, 40),
+    bankRef: str(t.bank_ref_num ?? t.bank_ref_no, 60),
+    // PayU masks card numbers; keep only something that looks masked.
+    cardnum: card && /x|\*/i.test(card) ? card : undefined,
+    cardCategory: str(t.cardCategory ?? t.card_category, 20),
+    issuingBank: str(t.issuing_bank, 60),
+    nameOnCard: str(t.name_on_card, 60),
+    upiId: str(t.field3 && /@/.test(String(t.field3)) ? t.field3 : t.upi_va, 80),
+    netAmountDebit: str(t.net_amount_debit, 20),
+    unmappedStatus: str(t.unmappedstatus, 30),
+    errorCode: str(t.error ?? t.error_code, 20),
+    errorMessage: str(t.error_Message, 200),
+    field9: str(t.field9, 200),
+    addedon: str(t.addedon, 30),
+  };
+  for (const k of Object.keys(d)) if (d[k] === undefined) delete d[k];
+  return d;
 }
 
 /** Ask PayU directly what happened to a txnid. Returns null if PayU can't be reached. */
@@ -276,10 +320,8 @@ export async function verifyWithPayu(txnid) {
     return {
       status: String(t.status || "").toLowerCase(), // success | failure | pending | not found
       amount: Number(t.amt ?? t.transaction_amount),
-      mihpayid: t.mihpayid ? String(t.mihpayid) : undefined,
-      mode: t.mode ? String(t.mode) : undefined,
-      bankRef: t.bank_ref_num ? String(t.bank_ref_num) : undefined,
-      errorMessage: t.error_Message ? String(t.error_Message) : undefined,
+      mihpayid: t.mihpayid && t.mihpayid !== "Not Found" ? String(t.mihpayid) : undefined,
+      details: detailsFrom(t),
     };
   } catch (e) {
     console.error("[quick-pay] PayU verify_payment failed:", e.message);
@@ -288,6 +330,95 @@ export async function verifyWithPayu(txnid) {
 }
 
 const amountsMatch = (a, b) => Math.abs(Number(a) - Number(b)) < 0.005;
+const CANCEL_RE = /cancel|dropped|abort/i;
+
+/** success | failed | cancelled | pending | unknown, from a PayU status + unmapped status. */
+function outcomeOf(status, unmapped, note) {
+  const s = String(status || "").toLowerCase();
+  const u = String(unmapped || "").toLowerCase();
+  if (s === "success" || u === "captured") return "success";
+  if (CANCEL_RE.test(u) || (s === "failure" && CANCEL_RE.test(String(note || "")))) return "cancelled";
+  if (["failure", "failed", "bounced", "tampered"].includes(s) || ["failed", "bounced"].includes(u)) return "failed";
+  if (s === "pending" || u === "pending" || u === "initiated" || u === "in progress") return "pending";
+  if (CANCEL_RE.test(s)) return "cancelled";
+  return "unknown"; // "not found", empty, anything new
+}
+
+/**
+ * Decide and record a payment's result.
+ *   signed = PayU's signed return (already checked) or null (re-check only)
+ *   verify = verify_payment answer, or null when PayU's API can't be reached
+ *
+ * Rules
+ *   - PayU's API says success with our amount          -> Paid (confirmed)
+ *   - PayU's API says success with another amount      -> flagged, never Paid
+ *   - signed return says success, API can't confirm    -> Paid (not re-confirmed; admin can Re-check)
+ *   - signed return says success, API says failed      -> flagged, left Pending for admin
+ *   - failed / cancelled from either (no money moved)  -> Failed / Cancelled
+ *   - otherwise                                        -> stays Pending (result page and admin re-check)
+ * A Paid payment is never moved back; a later confirmation only adds the "confirmed" mark.
+ */
+async function settle(payment, { signed, verify }) {
+  const now = new Date();
+  const signedOutcome = signed ? outcomeOf(signed.status, signed.unmappedstatus, `${signed.field9 || ""} ${signed.error_Message || ""}`) : null;
+  const v = verify ? outcomeOf(verify.status, verify.details?.unmappedStatus, verify.details?.field9) : null;
+  const events = [];
+  const set = { lastCheckedAt: now };
+  let status = null;
+  let issue = null;
+
+  if (verify) events.push({ at: now, type: "verified", note: `PayU API: ${verify.status || "?"}${verify.details?.unmappedStatus ? ` (${verify.details.unmappedStatus})` : ""}` });
+
+  if (v === "success" && !amountsMatch(verify.amount, payment.amount)) {
+    issue = `PayU says paid ₹${verify.amount}, expected ₹${payment.amount}`;
+  } else if (v === "success") {
+    status = "Paid";
+    set.confirmedWithPayu = true;
+  } else if (signedOutcome === "success" && (v === "failed" || v === "cancelled")) {
+    issue = `PayU return said success but PayU API says ${verify.status}`;
+  } else if (signedOutcome === "success") {
+    status = "Paid";
+    set.confirmedWithPayu = false;
+  } else if (v === "cancelled" || signedOutcome === "cancelled") {
+    status = "Cancelled";
+    if (v === "cancelled") set.confirmedWithPayu = true;
+  } else if (v === "failed" || signedOutcome === "failed") {
+    status = "Failed";
+    if (v === "failed") set.confirmedWithPayu = true;
+  }
+
+  // Details: the signed return first, then whatever the API adds.
+  const details = { ...(payment.payu?.toObject?.() ?? payment.payu ?? {}), ...detailsFrom(signed), ...(verify?.details || {}) };
+  if (Object.keys(details).length) set.payu = details;
+  const mihpayid = verify?.mihpayid || str(signed?.mihpayid, 40);
+  if (mihpayid) set.mihpayid = mihpayid;
+  if (details.mode) set.mode = details.mode;
+  if (details.bankRef) set.bankRef = details.bankRef;
+  set.payuStatus = String(verify?.status || signed?.status || payment.payuStatus || "");
+  if (status && status !== "Paid") {
+    const msg = details.errorMessage || details.field9;
+    if (msg) set.errorMessage = msg.slice(0, 300);
+  }
+  if (status) {
+    set.status = status;
+    events.push({ at: now, type: status.toLowerCase(), note: status === "Paid" && !set.confirmedWithPayu ? "signed return; PayU API not yet confirming" : "" });
+  }
+  if (status === "Paid") set.paidAt = now;
+  if (issue) {
+    set.callbackIssue = issue;
+    events.push({ at: now, type: "flagged", note: issue });
+    console.error("[quick-pay] flagged", { txnid: payment.txnid, issue });
+  }
+
+  if (payment.status === "Paid") {
+    // Never move a Paid payment back. A later confirmation only adds the mark.
+    const upgrade = v === "success" && amountsMatch(verify.amount, payment.amount);
+    const keep = { lastCheckedAt: now, ...(upgrade ? { confirmedWithPayu: true } : {}), ...(set.payu ? { payu: set.payu } : {}), ...(issue ? { callbackIssue: issue } : {}) };
+    await QuickPayment.updateOne({ _id: payment._id }, { $set: keep, $push: { events: { $each: events } } });
+    return;
+  }
+  await QuickPayment.updateOne({ _id: payment._id, status: { $ne: "Paid" } }, { $set: set, $push: { events: { $each: events } } });
+}
 
 /**
  * The browser comes back from PayU with a signed POST. Checks it and, when it
@@ -306,74 +437,42 @@ export async function handlePayuReturn(body, cfg = config()) {
   if (!sameHex(reverseHash(b), b.hash)) problems.push("hash mismatch");
   if (String(b.key || "") !== process.env.PAYU_KEY) problems.push("wrong key");
   if (String(b.udf1 || "") !== String(payment._id)) problems.push("wrong udf1");
+  if (payment.reference && String(b.udf2 || "") !== payment.reference) problems.push("wrong udf2");
   if (!amountsMatch(b.amount, payment.amount)) problems.push(`amount ${b.amount} != ${payment.amount}`);
   if (String(b.productinfo || "") !== PRODUCT_INFO) problems.push("wrong productinfo");
 
+  const now = new Date();
   if (problems.length) {
     console.error("[quick-pay] rejected PayU return", { txnid: payment.txnid, problems });
-    await QuickPayment.updateOne({ _id: payment._id }, { $set: { callbackIssue: problems.join(", ") } });
+    await QuickPayment.updateOne(
+      { _id: payment._id },
+      { $set: { callbackIssue: `Rejected return: ${problems.join(", ")}` }, $push: { events: { at: now, type: "flagged", note: `Rejected return: ${problems.join(", ")}` } } },
+    );
     return payment;
   }
-  if (payment.status === "Paid") return payment;
 
-  const posted = String(b.status || "").toLowerCase();
-  // Confirm with PayU itself before believing a success.
-  const confirmed = await verifyWithPayu(payment.txnid);
-  await applyPayuResult(payment, confirmed, {
-    status: posted,
-    mihpayid: b.mihpayid,
-    mode: b.mode,
-    bankRef: b.bank_ref_num,
-    errorMessage: b.error_Message || b.field9,
-  });
+  await QuickPayment.updateOne(
+    { _id: payment._id },
+    {
+      $set: { returnedAt: now },
+      $push: { events: { at: now, type: "returned", note: `PayU return: ${b.status || "?"}${b.unmappedstatus ? ` (${b.unmappedstatus})` : ""}` } },
+    },
+  );
+  // Confirm with PayU itself.
+  const verify = await verifyWithPayu(payment.txnid);
+  await settle(await QuickPayment.findById(payment._id), { signed: b, verify });
 
   const updated = await QuickPayment.findById(payment._id);
-  if (updated?.status === "Failed") await checkBreaker(cfg, { countingNewStart: false });
+  if (["Failed", "Cancelled"].includes(updated?.status)) await checkBreaker(cfg, { countingNewStart: false });
   return updated;
 }
 
-/** Applies PayU's answer (from verify_payment, or the signed return as fallback). */
-async function applyPayuResult(payment, confirmed, posted) {
-  const now = new Date();
-  const set = { lastCheckedAt: now };
-  let status = null;
-
-  if (confirmed && confirmed.status === "success" && amountsMatch(confirmed.amount, payment.amount)) {
-    status = "Paid";
-    set.confirmedWithPayu = true;
-  } else if (confirmed && confirmed.status === "success") {
-    // PayU says paid, but not our amount: never mark Paid.
-    set.callbackIssue = `PayU amount ${confirmed.amount} != ${payment.amount}`;
-    console.error("[quick-pay] PayU verify amount mismatch", { txnid: payment.txnid, confirmed });
-  } else if (confirmed && ["failure", "failed", "dropped", "bounced", "usercancelled"].includes(confirmed.status)) {
-    status = "Failed";
-    set.confirmedWithPayu = true;
-  } else if (!confirmed && posted?.status === "success") {
-    // PayU's API is unreachable, but the return is signed with our salt.
-    status = "Paid";
-    set.confirmedWithPayu = false;
-  } else if (!confirmed && posted?.status && posted.status !== "pending") {
-    status = "Failed";
-  }
-
-  const src = confirmed || posted || {};
-  if (src.mihpayid) set.mihpayid = String(src.mihpayid);
-  if (src.mode) set.mode = String(src.mode);
-  if (src.bankRef) set.bankRef = String(src.bankRef);
-  if (src.errorMessage && status !== "Paid") set.errorMessage = String(src.errorMessage).slice(0, 300);
-  set.payuStatus = String(confirmed?.status || posted?.status || "");
-  if (status) set.status = status;
-  if (status === "Paid") set.paidAt = now;
-
-  // Never move a Paid payment backwards.
-  await QuickPayment.updateOne({ _id: payment._id, status: { $ne: "Paid" } }, { $set: set });
-}
-
-/** Re-check a Pending payment with PayU (result page, admin "Re-check"). */
+/** Ask PayU again (result page while Pending; admin "Re-check"). */
 export async function recheck(payment) {
-  if (!payment || payment.status === "Paid") return payment;
-  const confirmed = await verifyWithPayu(payment.txnid);
-  if (confirmed) await applyPayuResult(payment, confirmed, null);
+  if (!payment) return payment;
+  if (payment.status !== "Pending" && !(payment.status === "Paid" && !payment.confirmedWithPayu)) return payment;
+  const verify = await verifyWithPayu(payment.txnid);
+  if (verify) await settle(payment, { signed: null, verify });
   else await QuickPayment.updateOne({ _id: payment._id }, { $set: { lastCheckedAt: new Date() } });
   return QuickPayment.findById(payment._id);
 }
