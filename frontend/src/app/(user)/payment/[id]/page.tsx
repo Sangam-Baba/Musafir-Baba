@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { check } from "zod";
 import { parseISO } from "date-fns";
 import { submitPayuForm } from "@/lib/payuForm";
+import { markupApplies, preTaxTotal, unitPrice } from "@/lib/groupPricing";
 
 interface BookingApiResponse {
   _id: string;
@@ -201,8 +202,14 @@ export default function CheckoutPage() {
           (total, addOn) => total + addOn.price * addOn.noOfPeople,
           0,
         ) ?? 0;
-      setBaseAmount(base);
-      const gst = Math.ceil((base + addOnsTotal) * 1.05);
+      // Fewer than 4 adults: the package markup applies, exactly as on the
+      // "Select Travellers" step (lib/groupPricing). 4+ adults: unchanged.
+      const markup = markupApplies(booking.travellers) && Number(Package.packagePercent) > 0;
+      const preTax = markup
+        ? preTaxTotal(selectedBatch, booking.travellers, Number(Package.packagePercent), addOnsTotal)
+        : base + addOnsTotal;
+      setBaseAmount(preTax - addOnsTotal);
+      const gst = Math.ceil(preTax * 1.05);
       setAddOnAmount(addOnsTotal);
       setFinalAmount(gst);
       setPaidPrice(gst);
@@ -530,7 +537,11 @@ export default function CheckoutPage() {
                               {travellerType}
                             </span>
                             <span className="font-semibold text-foreground">
-                              ₹ {selectedBatch?.[travellerType]} X{" "}
+                              ₹ {unitPrice(
+                                selectedBatch?.[travellerType],
+                                Number(Package?.packagePercent) || 0,
+                                !!booking?.travellers && markupApplies(booking.travellers),
+                              )} X{" "}
                               {booking?.travellers?.[travellerType]}
                             </span>
                           </div>
