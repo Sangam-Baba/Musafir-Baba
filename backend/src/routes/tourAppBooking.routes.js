@@ -11,18 +11,19 @@ import {
   verifyTourAppPaymentFailure,
   adminListTourAppBookings,
 } from "../controllers/tourAppBooking.controller.js";
+import { trackPaymentReturn, trackPaymentStart } from "../middleware/paymentLedger.middleware.js";
 
 // Holiday-package bookings from the MBGo rider app (mounted at /tour-booking).
 const router = Router();
 
 // PayU posts back here (no auth -- verified by hash). Registered before "/:id".
-router.post("/payment/success", verifyTourAppPaymentSuccess);
-router.post("/payment/failure", verifyTourAppPaymentFailure);
+router.post("/payment/success", trackPaymentReturn, verifyTourAppPaymentSuccess);
+router.post("/payment/failure", trackPaymentReturn, verifyTourAppPaymentFailure);
 
 router.post("/", isRiderAuthenticated, createTourAppBooking);
 router.get("/my", isRiderAuthenticated, getMyTourAppBookings);
 router.get("/:id", isRiderAuthenticated, getTourAppBookingById);
-router.post("/:id/pay", isRiderAuthenticated, initiateTourAppPayment);
+router.post("/:id/pay", isRiderAuthenticated, trackPaymentStart, initiateTourAppPayment);
 
 export default router;
 

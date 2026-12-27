@@ -10,6 +10,7 @@ import {
   searchLocations,
   reverseGeocodeLocation,
 } from "../controllers/ride.controller.js";
+import { trackPaymentReturn, trackPaymentStart } from "../middleware/paymentLedger.middleware.js";
 
 const router = Router();
 
@@ -22,9 +23,9 @@ router.get("/geocode/search", searchLocations);
 router.get("/geocode/reverse", reverseGeocodeLocation);
 router.post("/quote", getRideQuote);
 // City round trips: extra-time payment (PayU posts back without auth -- verified by hash).
-router.post("/extra-payment/success", verifyExtraTimePaymentSuccess);
-router.post("/extra-payment/failure", verifyExtraTimePaymentFailure);
-router.post("/:id/extra/pay", isRiderAuthenticated, initiateExtraTimePayment);
+router.post("/extra-payment/success", trackPaymentReturn, verifyExtraTimePaymentSuccess);
+router.post("/extra-payment/failure", trackPaymentReturn, verifyExtraTimePaymentFailure);
+router.post("/:id/extra/pay", isRiderAuthenticated, trackPaymentStart, initiateExtraTimePayment);
 router.post("/", isRiderAuthenticated, createRide);
 router.get("/my", isRiderAuthenticated, getMyRides);
 router.get("/:id", isRiderAuthenticated, getRideById);

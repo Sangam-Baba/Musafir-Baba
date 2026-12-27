@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import Pagination from "@/components/common/Pagination";
+import PaymentsPanel from "./PaymentsPanel";
 
 type Count = { key: string; count: number };
 type Row = {
@@ -376,6 +377,8 @@ export default function PayuMonitorPage() {
           )}
         </>
       ) : null}
+
+      <PaymentsPanel token={token} />
     </div>
   );
 }
