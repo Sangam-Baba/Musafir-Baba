@@ -12,6 +12,7 @@
 //   POST /api/quick-pay/admin/pause | /admin/resume | /admin/recheck/:id
 
 import { Router } from "express";
+import multer from "multer";
 import isAuthenticated from "../middleware/auth.middleware.js";
 import { paymentRateLimit } from "../middleware/paymentRateLimit.middleware.js";
 import { Staff } from "../models/Staff.js";
@@ -140,17 +141,37 @@ router.post(
   },
 );
 
-// PayU posts the customer's browser here on success AND failure.
-router.post("/payu/return", paymentRateLimit("quick-pay-return", () => undefined), async (req, res) => {
+// PayU sends the customer's browser here on success AND failure. Depending on
+// the payment flow (UPI collect, intent, cards...) the reply arrives
+// url-encoded or as multipart/form-data, so read both (text fields only, no
+// files); a GET with query fields is read too.
+const readPayuFields = multer({ limits: { fields: 120, fieldSize: 16 * 1024, files: 0 } }).none();
+
+async function payuReturn(req, res) {
   let ref = "";
   try {
-    const payment = await handlePayuReturn(req.body);
+    const fields = { ...(req.query || {}), ...(req.body || {}) };
+    if (!fields.txnid) {
+      console.warn("[quick-pay] PayU return without txnid", {
+        method: req.method,
+        contentType: req.get("content-type") || "",
+        keys: Object.keys(fields).slice(0, 40),
+      });
+    }
+    const payment = await handlePayuReturn(fields);
     ref = payment?.publicRef || "";
   } catch (e) {
     console.error("[quick-pay] return failed:", e.message);
   }
   return res.redirect(303, `${frontendUrl()}/pay/result${ref ? `?ref=${ref}` : ""}`);
-});
+}
+
+const returnLimit = paymentRateLimit("quick-pay-return", () => undefined);
+router.post("/payu/return", returnLimit, (req, res, next) => readPayuFields(req, res, (err) => {
+  if (err) console.warn("[quick-pay] could not read PayU return:", err.message);
+  next();
+}), payuReturn);
+router.get("/payu/return", returnLimit, payuReturn);
 
 router.get("/status/:ref", async (req, res) => {
   try {
