@@ -26,6 +26,7 @@ import { Batch } from "@/app/sitemap";
 import { Input } from "@/components/ui/input";
 import { check } from "zod";
 import { parseISO } from "date-fns";
+import { submitPayuForm } from "@/lib/payuForm";
 
 interface BookingApiResponse {
   _id: string;
@@ -252,10 +253,10 @@ export default function CheckoutPage() {
         throw new Error(`Payment init failed: ${res.status}`);
       }
 
-      const { paymentData } = await res.json();
+      const { paymentData, payuUrl } = await res.json();
       setPaymentData(paymentData);
       setTimeout(() => {
-        formRef.current?.submit();
+        submitPayuForm(formRef.current, payuUrl);
       }, 1000);
     } catch (err) {
       toast.error((err as Error).message);

@@ -21,6 +21,7 @@ import { useCustomizedBookingStore } from "@/store/useCutomizedBookingStore";
 import { useParams } from "next/navigation";
 import { secureFetch } from "@/lib/secureFetch";
 import { parseISO } from "date-fns";
+import { submitPayuForm } from "@/lib/payuForm";
 
 interface Image {
   url: string;
@@ -256,10 +257,10 @@ export default function CheckoutButton() {
         throw new Error(`Payment init failed: ${res.status}`);
       }
 
-      const { paymentData } = await res.json();
+      const { paymentData, payuUrl } = await res.json();
       setPaymentData(paymentData);
       setTimeout(() => {
-        formRef.current?.submit();
+        submitPayuForm(formRef.current, payuUrl);
       }, 1000);
     } catch (err) {
       toast.error((err as Error).message);

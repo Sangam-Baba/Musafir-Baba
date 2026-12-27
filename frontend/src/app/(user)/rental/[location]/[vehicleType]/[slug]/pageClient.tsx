@@ -33,6 +33,7 @@ import { rentalVehiclePath } from "@/lib/rentalUrl";
 import { VehicleTabConfigItem, resolveVehicleTabsConfig } from "@/lib/vehicleTabs";
 import JsonLd from "@/components/common/JsonLd";
 import { getFAQSchema } from "@/lib/schema/faq.schema";
+import { submitPayuForm } from "@/lib/payuForm";
 type TabKey = "description" | "features" | "includeexclude" | "availablefor" | "rentaloptions" | "relatedvehicles" | "whychooseus" | "howbookingworks" | `custom-${string}`;
 
 interface FormData {
@@ -229,10 +230,10 @@ export default function RentalPageClient({
         throw new Error(`Payment init failed: ${res.status}`);
       }
 
-      const { paymentData } = await res.json();
+      const { paymentData, payuUrl } = await res.json();
       setPaymentData(paymentData);
       setTimeout(() => {
-        formRef.current?.submit();
+        submitPayuForm(formRef.current, payuUrl);
       }, 1000);
     } catch (err) {
       toast.error((err as Error).message);
