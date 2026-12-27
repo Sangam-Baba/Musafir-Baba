@@ -39,13 +39,14 @@ import {
 } from "@/components/admin/fleet/FleetUI";
 import { AdminPageHeader } from "@/components/admin/AdminFormUI";
 import { cn } from "@/lib/utils";
+import { partialOf, paymentLabel } from "@/lib/bookingPayment";
 
 // ---- Page-local display helpers (presentation only) ----
 // Same status buckets as getStatusColor below, rendered with the admin pill style.
 function pillTone(status?: string) {
   const s = String(status ?? "").toLowerCase();
   if (s === "confirmed" || s === "completed" || s === "paid") return fleetTone.emerald;
-  if (s === "pending" || s === "processing") return fleetTone.amber;
+  if (s === "pending" || s === "processing" || s === "partially paid") return fleetTone.amber;
   if (s === "cancelled" || s === "failed" || s === "refunded") return fleetTone.red;
   if (s === "upcoming" || s === "ongoing" || s === "active") return fleetTone.sky;
   return fleetTone.slate;
@@ -101,6 +102,7 @@ interface BookingBase {
     title?: string;
   } | null;
   totalPrice: number;
+  paidPrice?: number;
   paymentMethod?: string;
   paymentInfo: {
     orderId?: string;
@@ -508,7 +510,7 @@ function BookingPage() {
                       </TableCell>
 
                       <TableCell className="py-3">
-                        <StatusPill value={booking.paymentInfo?.status} />
+                        <StatusPill value={paymentLabel(booking)} />
                         {booking.paymentMethod && (
                           <p className="mt-1 text-[11px] text-slate-400">{booking.paymentMethod}</p>
                         )}
@@ -528,6 +530,11 @@ function BookingPage() {
 
                       <TableCell className="whitespace-nowrap py-3 pr-4 text-right text-[13px] font-semibold tabular-nums text-slate-900">
                         {formatAmount(booking.totalPrice)}
+                        {partialOf(booking) && (
+                          <p className="mt-0.5 text-[11px] font-medium text-amber-700">
+                            Paid {formatAmount(partialOf(booking)!.paid)} · Due {formatAmount(partialOf(booking)!.due)}
+                          </p>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -552,8 +559,13 @@ function BookingPage() {
                       <p className="truncate text-[13px] font-medium capitalize text-slate-900">
                         {booking.user?.name || "-"}
                       </p>
-                      <span className="shrink-0 text-[13px] font-semibold tabular-nums text-slate-900">
+                      <span className="shrink-0 text-right text-[13px] font-semibold tabular-nums text-slate-900">
                         {formatAmount(booking.totalPrice)}
+                        {partialOf(booking) && (
+                          <span className="block text-[11px] font-medium text-amber-700">
+                            Paid {formatAmount(partialOf(booking)!.paid)} · Due {formatAmount(partialOf(booking)!.due)}
+                          </span>
+                        )}
                       </span>
                     </div>
                     <p className="truncate text-[11px] text-slate-500">{booking.user?.email}</p>
@@ -561,7 +573,7 @@ function BookingPage() {
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
                       <TypePill type={booking.type} />
                       <StatusPill value={booking.bookingStatus} />
-                      <StatusPill value={booking.paymentInfo?.status} prefix="Payment" />
+                      <StatusPill value={paymentLabel(booking)} prefix="Payment" />
                     </div>
                     <p className="mt-1.5 text-[11px] text-slate-400">
                       Travel {formatDate(booking.date)} · Booked {formatDate(booking.createdAt ?? booking.bookingDate)}

@@ -6,6 +6,7 @@ import { Router } from "express";
 import isAuthenticated from "../middleware/auth.middleware.js";
 import { Staff } from "../models/Staff.js";
 import { getPayuActivity } from "../services/payuMonitor.service.js";
+import { listPayments } from "../services/paymentLedger.service.js";
 
 const allowedEmails = () =>
   (process.env.PAYU_MONITOR_EMAILS || "admin1@musafirbaba.com")
@@ -50,6 +51,23 @@ router.get("/transactions", async (req, res) => {
   } catch (error) {
     console.error("PayU monitor fetch failed:", error.message);
     return res.status(502).json({ success: false, message: error.message || "Could not reach PayU" });
+  }
+});
+
+// GET /api/payu-monitor/payments?days=30&service=&status=&q=
+// Our own payment ledger (every service, test or live), apart from bookings.
+router.get("/payments", async (req, res) => {
+  try {
+    const data = await listPayments({
+      days: req.query.days,
+      service: req.query.service ? String(req.query.service) : undefined,
+      status: req.query.status ? String(req.query.status) : undefined,
+      q: req.query.q ? String(req.query.q).slice(0, 100) : undefined,
+    });
+    return res.json({ success: true, data });
+  } catch (error) {
+    console.error("Payment ledger fetch failed:", error.message);
+    return res.status(500).json({ success: false, message: "Could not load payments" });
   }
 });
 

@@ -21,6 +21,7 @@ import isAuthenticated from "../middleware/auth.middleware.js";
 import authorizedRoles from "../middleware/roleCheck.middleware.js";
 import { isRiderAuthenticated } from "../middleware/riderAuth.middleware.js";
 import { paymentRateLimit } from "../middleware/paymentRateLimit.middleware.js";
+import { trackPaymentReturn, trackPaymentStart } from "../middleware/paymentLedger.middleware.js";
 
 const paymentRoute = Router();
 
@@ -29,35 +30,31 @@ paymentRoute.post(
   isAuthenticated,
   authorizedRoles(["user", "admin", "superadmin"]),
   paymentRateLimit("payment-start", (req) => req.user?.sub),
+  trackPaymentStart,
   createPayemnt,
 );
-paymentRoute.post("/success", verifySuccessPayment);
-paymentRoute.post("/failure", verifyFailurePayment);
-paymentRoute.post("/success-membership", verifyMembershipSuccessPayment);
-paymentRoute.post("/failure-membership", verifyMembershipFailurePayment);
-paymentRoute.post("/success-customized", verifyCustomizedSuccessPayment);
-paymentRoute.post("/failure-customized", verifyCustomizedFailurePayment);
-paymentRoute.post(
-  "/success-customized-tour",
-  verifyCustomizedTourSuccessPayment,
-);
-paymentRoute.post(
-  "/failure-customized-tour",
-  verifyCustomizedTourFailurePayment,
-);
+paymentRoute.post("/success", trackPaymentReturn, verifySuccessPayment);
+paymentRoute.post("/failure", trackPaymentReturn, verifyFailurePayment);
+paymentRoute.post("/success-membership", trackPaymentReturn, verifyMembershipSuccessPayment);
+paymentRoute.post("/failure-membership", trackPaymentReturn, verifyMembershipFailurePayment);
+paymentRoute.post("/success-customized", trackPaymentReturn, verifyCustomizedSuccessPayment);
+paymentRoute.post("/failure-customized", trackPaymentReturn, verifyCustomizedFailurePayment);
+paymentRoute.post("/success-customized-tour", trackPaymentReturn, verifyCustomizedTourSuccessPayment);
+paymentRoute.post("/failure-customized-tour", trackPaymentReturn, verifyCustomizedTourFailurePayment);
 
-paymentRoute.post("/success-vehicle", verifyVehicleSuccessPayment);
-paymentRoute.post("/failure-vehicle", verifyVehicleFailurePayment);
+paymentRoute.post("/success-vehicle", trackPaymentReturn, verifyVehicleSuccessPayment);
+paymentRoute.post("/failure-vehicle", trackPaymentReturn, verifyVehicleFailurePayment);
 
-paymentRoute.post("/success-visa", verifyVisaSuccessPayment);
-paymentRoute.post("/failure-visa", verifyVisaFailurePayment);
+paymentRoute.post("/success-visa", trackPaymentReturn, verifyVisaSuccessPayment);
+paymentRoute.post("/failure-visa", trackPaymentReturn, verifyVisaFailurePayment);
 
-paymentRoute.post("/success-ride", verifyRideSuccessPayment);
-paymentRoute.post("/failure-ride", verifyRideFailurePayment);
+paymentRoute.post("/success-ride", trackPaymentReturn, verifyRideSuccessPayment);
+paymentRoute.post("/failure-ride", trackPaymentReturn, verifyRideFailurePayment);
 paymentRoute.post(
   "/ride",
   isRiderAuthenticated,
   paymentRateLimit("ride-payment-start", (req) => req.riderId && String(req.riderId)),
+  trackPaymentStart,
   createRidePayment,
 );
 
