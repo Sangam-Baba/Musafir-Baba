@@ -25,8 +25,28 @@ customizedBookingRoutes.get(
   authorizedRoles(["admin", "superadmin"]),
   getCustomizedBookings
 );
-customizedBookingRoutes.get("/:id", getCustomizedBookingsById);
-customizedBookingRoutes.patch("/:id", updateCustomizedBooking);
-customizedBookingRoutes.delete("/:id", deleteCustomizedBooking);
+// These three had no login check: anyone could read, edit (even mark Paid) or
+// delete any booking. Nothing in the website or apps calls them.
+customizedBookingRoutes.get(
+  "/:id",
+  isAuthenticated,
+  validateSession,
+  authorizedRoles(["admin", "user", "superadmin"]),
+  getCustomizedBookingsById // a customer sees only their own
+);
+customizedBookingRoutes.patch(
+  "/:id",
+  isAuthenticated,
+  validateSession,
+  authorizedRoles(["admin", "superadmin"]),
+  updateCustomizedBooking
+);
+customizedBookingRoutes.delete(
+  "/:id",
+  isAuthenticated,
+  validateSession,
+  authorizedRoles(["admin", "superadmin"]),
+  deleteCustomizedBooking
+);
 
 export default customizedBookingRoutes;

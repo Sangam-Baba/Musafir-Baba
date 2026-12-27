@@ -1,6 +1,7 @@
 import { CustomizedTourBooking } from "../models/CustomizedTourBooking.js";
 import mongoose from "mongoose";
 import { User } from "../models/User.js";
+import { withoutServerFields } from "../utils/userBookingFields.js";
 
 const createCustomizedTourBooking = async (req, res) => {
   try {
@@ -19,7 +20,7 @@ const createCustomizedTourBooking = async (req, res) => {
       date,
       totalPrice,
       noOfPeople,
-      ...req.body,
+      ...withoutServerFields(req, req.body, ["_id", "userId", "paymentInfo", "bookingStatus"]),
     });
     const createdBooking = await CustomizedTourBooking.findById(
       customizedTourBooking._id
