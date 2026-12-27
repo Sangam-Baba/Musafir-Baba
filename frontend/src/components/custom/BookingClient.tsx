@@ -250,14 +250,19 @@ export default function BookingClient({ pkg }: { pkg: Package }) {
             <div className="flex gap-1 md:gap-8 items-start md:items-center w-full">
               {/* Package Image */}
               <div className="relative w-[120px] md:w-[200px] lg:w-[240px] aspect-4/3 h-[-webkit-fill-available] flex-shrink-0">
-                <Image
-                  src={pkg.coverImage?.url}
-                  alt={pkg.title}
-                  fill
-                  sizes="(max-width: 768px) 120px, (max-width: 1024px) 200px, 240px"
-                  className="object-cover rounded-r-lg shadow-md"
-                  unoptimized
-                />
+                {/* A package saved without a cover image has no url: show a plain box instead. */}
+                {pkg.coverImage?.url ? (
+                  <Image
+                    src={pkg.coverImage.url}
+                    alt={pkg.title}
+                    fill
+                    sizes="(max-width: 768px) 120px, (max-width: 1024px) 200px, 240px"
+                    className="object-cover rounded-r-lg shadow-md"
+                    unoptimized
+                  />
+                ) : (
+                  <div className="absolute inset-0 rounded-r-lg bg-gray-200" />
+                )}
 
                 {/* Borders */}
                 <div className="absolute inset-0 rounded-r-lg ring-2 ring-white/60 shadow-inner" />
