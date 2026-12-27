@@ -22,6 +22,7 @@
 import crypto from "crypto";
 import { QuickPayment } from "../models/QuickPayment.js";
 import { QuickPaySetting } from "../models/QuickPaySetting.js";
+import { sendReceiptEmail } from "./quickPayEmail.service.js";
 
 export const PRODUCT_INFO = "Musafir Baba Pay Now";
 export const TURNSTILE_ACTION = "quick-pay";
@@ -417,7 +418,11 @@ async function settle(payment, { signed, verify }) {
     await QuickPayment.updateOne({ _id: payment._id }, { $set: keep, $push: { events: { $each: events } } });
     return;
   }
-  await QuickPayment.updateOne({ _id: payment._id, status: { $ne: "Paid" } }, { $set: set, $push: { events: { $each: events } } });
+  const r = await QuickPayment.updateOne({ _id: payment._id, status: { $ne: "Paid" } }, { $set: set, $push: { events: { $each: events } } });
+  // Just became Paid: email the receipt (in the background; it never delays the customer or fails the payment).
+  if (status === "Paid" && r.modifiedCount === 1) {
+    sendReceiptEmail(payment._id).catch((e) => console.error("[quick-pay] receipt email error:", e.message));
+  }
 }
 
 /**
@@ -501,6 +506,19 @@ export function startReconciler({ everyMs = 2 * MIN, batch = 20 } = {}) {
           console.log("[quick-pay] background re-check settled", { reference: updated.reference, status: updated.status });
         }
       }
+      // Receipt emails that failed (up to 3 tries) or never started.
+      const unsent = await QuickPayment.find({
+        status: "Paid",
+        paidAt: { $lte: since(MIN), $gte: since(24 * 60 * MIN) },
+        $or: [
+          { receiptEmail: { $exists: false } },
+          { receiptEmail: null },
+          { "receiptEmail.status": "failed", "receiptEmail.attempts": { $lt: 3 }, "receiptEmail.lastAttemptAt": { $lte: since(5 * MIN) } },
+        ],
+      })
+        .select("_id")
+        .limit(batch);
+      for (const p of unsent) await sendReceiptEmail(p._id);
     } catch (e) {
       console.error("[quick-pay] background re-check failed:", e.message);
     }

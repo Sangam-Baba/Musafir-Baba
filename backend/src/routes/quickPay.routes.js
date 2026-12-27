@@ -34,6 +34,14 @@ import {
   validateInput,
   verifyTurnstile,
 } from "../services/quickPay.service.js";
+import { sendReceiptEmail } from "../services/quickPayEmail.service.js";
+
+// r****l@gmail.com -- enough for the payer to recognise their address on the receipt page.
+const maskEmail = (e) => {
+  const [user, domain] = String(e || "").split("@");
+  if (!user || !domain) return "";
+  return `${user[0]}${"*".repeat(Math.max(1, Math.min(6, user.length - 2)))}${user.length > 1 ? user[user.length - 1] : ""}@${domain}`;
+};
 
 const IP_RE = /^[0-9a-fA-F:.]{3,45}$/;
 function clientIp(req) {
@@ -220,6 +228,9 @@ router.get("/status/:ref", async (req, res) => {
         mode: p.payu?.mode || p.mode || null,
         bankcode: p.payu?.bankcode || null,
         bankRef: p.payu?.bankRef || p.bankRef || null,
+        cardLast4: p.payu?.cardnum ? String(p.payu.cardnum).slice(-4) : null,
+        emailedTo: p.receiptEmail?.status === "sent" ? maskEmail(p.email) : null,
+        emailPending: p.status === "Paid" && p.receiptEmail?.status !== "sent",
         createdAt: p.createdAt,
         paidAt: p.paidAt || null,
         updatedAt: p.updatedAt,
@@ -310,6 +321,7 @@ admin.get("/overview", async (req, res) => {
           payu: r.payu || {},
           payuStatus: r.payuStatus || "",
           events: r.events || [],
+          receiptEmail: r.receiptEmail || null,
           userAgent: r.userAgent || "",
           name: r.name,
           phone: r.phone,
@@ -349,6 +361,21 @@ admin.post("/resume", async (req, res) => {
     return res.json({ success: true, pause: await pauseState() });
   } catch (e) {
     console.error("[quick-pay] resume failed:", e.message);
+    return refuse(res, 500, "Server Error");
+  }
+});
+
+admin.post("/resend-email/:id", async (req, res) => {
+  try {
+    if (!/^[a-f0-9]{24}$/i.test(req.params.id)) return refuse(res, 404, "Not found");
+    const p = await QuickPayment.findById(req.params.id).select("status").lean();
+    if (!p) return refuse(res, 404, "Not found");
+    if (p.status !== "Paid") return refuse(res, 400, "Only paid payments get a receipt email");
+    const r = await sendReceiptEmail(req.params.id, { force: true, by: req.quickPayAdmin });
+    if (!r.ok) return refuse(res, 502, `Email not sent: ${r.error || "unknown error"}`);
+    return res.json({ success: true, status: r.status });
+  } catch (e) {
+    console.error("[quick-pay] resend email failed:", e.message);
     return refuse(res, 500, "Server Error");
   }
 });

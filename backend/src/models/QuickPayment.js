@@ -76,6 +76,24 @@ const quickPaymentSchema = new mongoose.Schema(
     callbackIssue: { type: String },
     events: { type: [eventSchema], default: [] },
 
+    // Payment receipt email to the payer (sent once, when the payment becomes Paid).
+    receiptEmail: {
+      type: new mongoose.Schema(
+        {
+          status: { type: String, enum: ["sending", "sent", "failed"] },
+          to: String,
+          messageId: String, // Resend id, proof the provider accepted it
+          error: String,
+          attempts: { type: Number, default: 0 },
+          lastAttemptAt: Date,
+          sentAt: Date,
+          by: String, // "auto" or the admin who pressed Resend
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
+
     // Who started it (for rate limits and review)
     ip: { type: String, index: true },
     userAgent: { type: String },

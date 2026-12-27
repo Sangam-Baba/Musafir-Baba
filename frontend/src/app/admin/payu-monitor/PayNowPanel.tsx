@@ -7,7 +7,7 @@
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, CheckCircle2, CreditCard, PauseCircle, PlayCircle, RefreshCw, Search } from "lucide-react";
+import { Ban, CheckCircle2, CreditCard, Mail, PauseCircle, PlayCircle, RefreshCw, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -54,6 +54,7 @@ type Row = {
   callbackIssue: string;
   confirmedWithPayu: boolean;
   events: { at: string; type: string; note?: string }[];
+  receiptEmail: { status?: "sending" | "sent" | "failed"; to?: string; messageId?: string; error?: string; attempts?: number; lastAttemptAt?: string; sentAt?: string; by?: string } | null;
   ip: string;
   userAgent: string;
 };
@@ -103,7 +104,21 @@ const EVENT_LABEL: Record<string, string> = {
   failed: "Marked Failed",
   cancelled: "Marked Cancelled",
   flagged: "Flagged",
+  "email-sent": "Receipt email sent",
+  "email-failed": "Receipt email failed",
 };
+
+function EmailBadge({ r }: { r: Row }) {
+  if (r.status !== "Paid") return null;
+  const e = r.receiptEmail;
+  const cls = e?.status === "sent" ? "font-semibold text-emerald-700" : e?.status === "failed" ? "font-semibold text-red-600" : "text-slate-500";
+  const text = e?.status === "sent" ? "receipt emailed" : e?.status === "failed" ? "email failed" : "email sending…";
+  return (
+    <p className={`mt-0.5 flex items-center gap-1 text-[10px] ${cls}`} title={e?.status === "failed" ? e.error : undefined}>
+      <Mail className="h-3 w-3" /> {text}
+    </p>
+  );
+}
 
 function stateOf(d: Overview) {
   if (d.open) return { label: "Live — taking payments", tone: "good" as const, detail: "" };
@@ -124,7 +139,7 @@ function Badge({ status }: { status: Status }) {
   return <span className={`inline-block rounded border px-1.5 py-0.5 text-[10px] font-bold ${STATUS_STYLE[status]}`}>{status}</span>;
 }
 
-function Detail({ row, onRecheck, busy }: { row: Row; onRecheck: () => void; busy: boolean }) {
+function Detail({ row, onRecheck, onResend, busy }: { row: Row; onRecheck: () => void; onResend: () => void; busy: boolean }) {
   const p = row.payu || {};
   const section = (title: string, items: [string, string | undefined | null | false][]) => {
     const shown = items.filter(([, v]) => v);
@@ -187,6 +202,52 @@ function Detail({ row, onRecheck, busy }: { row: Row; onRecheck: () => void; bus
         ["Paid", row.paidAt && istFull(row.paidAt)],
         ["Last update", istFull(row.updatedAt)],
       ])}
+
+      {row.status === "Paid" && (
+        <div>
+          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Receipt email</p>
+          <div className="rounded-lg border border-slate-200 text-xs">
+            <div className="flex items-center justify-between gap-4 px-3 py-2">
+              <span className="text-slate-500">Status</span>
+              <span
+                className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${
+                  row.receiptEmail?.status === "sent"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                    : row.receiptEmail?.status === "failed"
+                      ? "border-red-200 bg-red-50 text-red-700"
+                      : "border-slate-200 bg-slate-50 text-slate-600"
+                }`}
+              >
+                {row.receiptEmail?.status === "sent" ? "Sent" : row.receiptEmail?.status === "failed" ? "Failed" : row.receiptEmail?.status === "sending" ? "Sending" : "Not sent yet"}
+              </span>
+            </div>
+            {[
+              ["To", row.receiptEmail?.to || row.email],
+              ["Sent at", row.receiptEmail?.sentAt && istFull(row.receiptEmail.sentAt)],
+              ["Provider message ID", row.receiptEmail?.messageId],
+              ["Error", row.receiptEmail?.status === "failed" && row.receiptEmail?.error],
+              ["Attempts", row.receiptEmail?.attempts ? String(row.receiptEmail.attempts) : ""],
+              ["Last sent by", row.receiptEmail?.by],
+            ]
+              .filter(([, v]) => v)
+              .map(([k, v]) => (
+                <div key={String(k)} className="flex justify-between gap-4 border-t border-slate-100 px-3 py-2">
+                  <span className="text-slate-500">{k}</span>
+                  <span className={`break-all text-right font-medium ${k === "Error" ? "text-red-700" : "text-slate-800"}`}>{v}</span>
+                </div>
+              ))}
+            <div className="border-t border-slate-100 px-3 py-2">
+              <button
+                onClick={onResend}
+                disabled={busy || row.receiptEmail?.status === "sending"}
+                className="inline-flex h-7 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              >
+                {row.receiptEmail?.status === "sent" ? "Resend receipt email" : "Send receipt email"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {row.events?.length > 0 && (
         <div>
@@ -409,6 +470,7 @@ export default function PayNowPanel({ token }: { token: string }) {
                   <TableCell>
                     <Badge status={r.status} />
                     {r.status === "Paid" && !r.confirmedWithPayu && <p className="mt-0.5 text-[10px] text-amber-600">not re-confirmed</p>}
+                    <EmailBadge r={r} />
                     {(r.status === "Failed" || r.status === "Cancelled") && (r.payu?.errorMessage || r.errorMessage) && (
                       <p className="mt-0.5 max-w-[150px] truncate text-[10px] text-slate-500" title={r.payu?.errorMessage || r.errorMessage}>
                         {r.payu?.errorMessage || r.errorMessage}
@@ -430,7 +492,16 @@ export default function PayNowPanel({ token }: { token: string }) {
             <DialogTitle>Pay Now payment</DialogTitle>
             <DialogDescription>Everything we recorded and what PayU reported.</DialogDescription>
           </DialogHeader>
-          {open && <Detail row={open} busy={!!busy} onRecheck={() => act(`/recheck/${open.id}`)} />}
+          {open && (
+            <Detail
+              row={open}
+              busy={!!busy}
+              onRecheck={() => act(`/recheck/${open.id}`)}
+              onResend={() => {
+                if (window.confirm(`Send the receipt email to ${open.email}?`)) act(`/resend-email/${open.id}`);
+              }}
+            />
+          )}
         </DialogContent>
       </Dialog>
     </section>
