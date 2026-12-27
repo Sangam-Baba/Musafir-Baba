@@ -138,6 +138,14 @@ export default function CheckoutPage() {
   const [finalAmount, setFinalAmount] = useState(0);
   const [batch, setBatch] = useState<Batch | null>(null);
   const [paidPrice, setPaidPrice] = useState(0);
+  const [isPartial, setIsPartial] = useState(false);
+  // Full price incl. 5% GST, before any coupon (same formula as below).
+  const fullAmount = Math.ceil((baseAmount + addOnAmount) * 1.05);
+  // The amount to pay follows the total: after a coupon is applied or
+  // removed, and for partial payment (25%).
+  useEffect(() => {
+    setPaidPrice(isPartial ? Math.ceil(finalAmount * 0.25) : finalAmount);
+  }, [finalAmount, isPartial]);
 
   //Group Package
   const {
@@ -292,7 +300,7 @@ export default function CheckoutPage() {
   };
 
   const handleRemoveCoupon = () => {
-    setFinalAmount(baseAmount + addOnAmount);
+    setFinalAmount(fullAmount);
     setAppliedCouponId(null);
     toast.success("Coupon removed");
   };
@@ -559,13 +567,8 @@ export default function CheckoutPage() {
                       className="w-[30px]"
                       id="full-pay"
                       name="full-pay"
-                      onChange={(e) =>
-                        setPaidPrice(
-                          e.target.checked
-                            ? Math.ceil(finalAmount * 0.25)
-                            : finalAmount,
-                        )
-                      }
+                      checked={isPartial}
+                      onChange={(e) => setIsPartial(e.target.checked)}
                     />
                     <div>
                       <p>Partial Payment</p>
@@ -651,7 +654,7 @@ export default function CheckoutPage() {
                                     onClick={() =>
                                       handleCoupanValidation({
                                         id: offer._id,
-                                        amount: finalAmount,
+                                        amount: fullAmount,
                                         itemId: pkgId,
                                         itemType: "GROUP_PACKAGE",
                                       })
