@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import Pagination from "@/components/common/Pagination";
+import PayNowPanel from "./PayNowPanel";
 
 type Count = { key: string; count: number };
 type Row = {
@@ -227,6 +228,8 @@ export default function PayuMonitorPage() {
           </button>
         </div>
       </div>
+
+      <PayNowPanel token={token} />
 
       {isLoading ? (
         <div className="h-[400px] flex items-center justify-center bg-white rounded-xl border border-slate-200">

@@ -92,6 +92,7 @@ function sourceOf(r) {
   const info = String(r.productinfo || "");
   const button = info.match(/ButtonId\s+(\d+)/i);
   if (button) return `Payment Button ${button[1]}`;
+  if (/^MBPN/.test(r.txnid)) return "Website Pay Now";
   if (/^MBGO/.test(r.txnid)) return "MBGO ride";
   if (/^MBCR/.test(r.txnid)) return "Partner wallet";
   if (r.udf1 || /^(txn|MB)/.test(r.txnid)) return "Website / app checkout";

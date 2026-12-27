@@ -1,8 +1,9 @@
-// The website's "Pay Now" button (top bar on desktop, side menu on mobile) opens this PayU Payment Button page:
-// the customer enters the amount and their details on PayU. Made in the PayU dashboard → Payment Tools →
-// Payment Buttons (23 Nov 2026). To change it, replace this one link.
-export const PAY_NOW_URL = "https://u.payu.in/PAYUMN/3IvP09K7Ubtr";
+// The website's "Pay Now" button (top bar on desktop, side menu on mobile) opens our own /pay page:
+// captcha-protected, rate-limited, recorded and signed by the backend (/api/quick-pay).
+// Until 26 Dec 2026 it opened an open-amount PayU Payment Button (now deleted), which was used for
+// card testing (~16,800 scripted ₹1–₹50 attempts).
+export const PAY_NOW_URL = "/pay";
 
-// Hidden on 26 Dec 2026: this open-amount PayU button was used for card testing (~7,900 ₹1–₹50 attempts).
-// Set back to true once a replacement (minimum amount, or our own logged-in flow) is in place.
+// Show the button only after the backend is switched on (QUICK_PAY_ENABLED=true + Turnstile keys);
+// /pay shows "not available right now" while the backend is off or paused.
 export const PAY_NOW_ENABLED = false;
