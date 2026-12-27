@@ -20,6 +20,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { submitPayuForm } from "@/lib/payuForm";
 
 interface Item {
   item: string;
@@ -176,10 +177,10 @@ function BookingPage() {
         throw new Error(`Payment init failed: ${res.status}`);
       }
 
-      const { paymentData } = await res.json();
+      const { paymentData, payuUrl } = await res.json();
       setPaymentData(paymentData);
       setTimeout(() => {
-        formRef.current?.submit();
+        submitPayuForm(formRef.current, payuUrl);
       }, 1000);
     } catch (err) {
       toast.error((err as Error).message);
