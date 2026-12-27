@@ -7,7 +7,7 @@
 //   POST /api/quick-pay/start             captcha + checks -> PayU form fields
 //   POST /api/quick-pay/payu/return       PayU sends the customer back here (surl and furl)
 //   GET  /api/quick-pay/status/:ref       result page polls this
-// admin1 only (PAYU_MONITOR_EMAILS, same list as the PayU Monitor)
+// PayU Monitor users only (admins, or staff with the payu-monitor permission)
 //   GET  /api/quick-pay/admin/overview
 //   POST /api/quick-pay/admin/pause | /admin/resume | /admin/recheck/:id
 
@@ -35,6 +35,7 @@ import {
   verifyTurnstile,
 } from "../services/quickPay.service.js";
 import { sendReceiptEmail } from "../services/quickPayEmail.service.js";
+import { payuMonitorAccess } from "../middleware/payuMonitorAccess.js";
 
 // r****l@gmail.com -- enough for the payer to recognise their address on the receipt page.
 const maskEmail = (e) => {
@@ -242,21 +243,13 @@ router.get("/status/:ref", async (req, res) => {
   }
 });
 
-// ---------- admin1 only ----------
-
-const allowedEmails = () =>
-  (process.env.PAYU_MONITOR_EMAILS || "admin1@musafirbaba.com")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
+// ---------- PayU Monitor users only (middleware/payuMonitorAccess.js) ----------
 
 async function onlyOwner(req, res, next) {
   try {
-    if (!["admin", "superadmin", "staff"].includes(req.user?.role)) return refuse(res, 403, "Not allowed");
-    const staff = await Staff.findById(req.user.sub).select("email isActive").lean();
-    const email = String(staff?.email || "").toLowerCase();
-    if (!staff || staff.isActive === false || !allowedEmails().includes(email)) return refuse(res, 403, "Not allowed");
-    req.quickPayAdmin = email;
+    const access = await payuMonitorAccess(req);
+    if (!access) return refuse(res, 403, "Not allowed");
+    req.quickPayAdmin = access.email;
     return next();
   } catch (e) {
     console.error("[quick-pay] admin check failed:", e.message);

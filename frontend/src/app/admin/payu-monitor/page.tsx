@@ -2,8 +2,9 @@
 
 // PayU Monitor: read-only live view of every transaction on the PayU merchant
 // account (including ones that never reach our backend, e.g. PayU-hosted
-// buttons and links). Only accounts in the backend's PAYU_MONITOR_EMAILS can
-// load it -- the API answers 403 for everyone else.
+// buttons and links), plus our own payment records and Pay Now. Admins, and
+// staff given the "payu-monitor" permission, can load it -- the API answers
+// 403 for everyone else.
 
 import React, { useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -11,6 +12,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { AlertTriangle, CheckCircle2, RefreshCw, Search, ShieldAlert } from "lucide-react";
 import { useAdminAuthStore } from "@/store/useAdminAuthStore";
 import { Loader } from "@/components/custom/loader";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -154,10 +156,27 @@ export default function PayuMonitorPage() {
   const [source, setSource] = useState("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [tab, setTab] = useState("payments");
+
+  // Access check (also what the sidebar uses). The PayU feed itself is only
+  // fetched while its tab is open: it is slow and rate-limited by PayU.
+  const access = useQuery({
+    queryKey: ["payu-monitor-access", token],
+    enabled: !!token,
+    retry: false,
+    queryFn: async () => {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/payu-monitor/access`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.status === 403) throw new Error("FORBIDDEN");
+      if (!res.ok) throw new Error("Could not check access");
+      return true;
+    },
+  });
 
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["payu-monitor", hours, token],
-    enabled: !!token,
+    enabled: !!token && tab === "feed" && access.isSuccess,
     retry: false,
     placeholderData: keepPreviousData,
     refetchInterval: autoRefresh ? 60_000 : false,
@@ -184,7 +203,7 @@ export default function PayuMonitorPage() {
   const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const pageRows = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  if (error?.message === "FORBIDDEN") {
+  if (access.error?.message === "FORBIDDEN" || error?.message === "FORBIDDEN") {
     return (
       <div className="h-[60vh] flex flex-col items-center justify-center text-center gap-2">
         <ShieldAlert className="h-8 w-8 text-slate-400" />
@@ -204,184 +223,209 @@ export default function PayuMonitorPage() {
             <ShieldAlert className="h-6 w-6 text-[#FE5300]" /> PayU Monitor
           </h1>
           <p className="text-sm text-slate-500 font-medium mt-1">
-            Every transaction on the PayU account, straight from PayU — including ones that never reach our server. Read-only.
+            Payments across the website and app: our own records, Pay Now, and the raw PayU account feed. Read-only.
           </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Select value={hours} onValueChange={(v) => { setHours(v); setPage(1); }}>
-            <SelectTrigger className="w-[140px] h-8 text-xs font-semibold bg-white">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {RANGES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 cursor-pointer select-none">
-            <input type="checkbox" checked={autoRefresh} onChange={(e) => setAutoRefresh(e.target.checked)} className="accent-[#FE5300]" />
-            Auto-refresh (1 min)
-          </label>
-          <button
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} /> Refresh
-          </button>
         </div>
       </div>
 
-      <PayNowPanel token={token} />
+      <Tabs value={tab} onValueChange={setTab} className="gap-4">
+        <TabsList className="bg-slate-100">
+          <TabsTrigger value="payments" className="text-xs font-semibold px-3">All payments</TabsTrigger>
+          <TabsTrigger value="paynow" className="text-xs font-semibold px-3">Pay Now</TabsTrigger>
+          <TabsTrigger value="feed" className="text-xs font-semibold px-3">PayU account feed</TabsTrigger>
+        </TabsList>
 
-      {isLoading ? (
-        <div className="h-[400px] flex items-center justify-center bg-white rounded-xl border border-slate-200">
-          <Loader size="lg" message="Fetching transactions from PayU… (longer ranges take up to ~30s)" />
-        </div>
-      ) : error ? (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
-          {error.message}
-        </div>
-      ) : data && s ? (
-        <>
-          {s.alert ? (
-            <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-              <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
-              <div>
-                <p className="font-bold">Possible card testing in progress</p>
-                <p className="text-[13px]">{s.alert} Check the source below and disable it in the PayU dashboard.</p>
-              </div>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[13px] text-emerald-800">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span className="font-semibold">No unusual activity in the last 10 minutes</span>
-              <span className="text-emerald-700">({num(s.last10Minutes)} attempts)</span>
-            </div>
-          )}
+        <TabsContent value="payments" className="space-y-4">
+          <PaymentsPanel token={token} />
+        </TabsContent>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <StatTile label="Attempts" value={num(s.attempts)} sub={`${data.range.fromIst.slice(11, 16)} – ${data.range.toIst.slice(11, 16)} IST`} />
-            <StatTile label="Successful" value={num(s.successful)} sub={`${inr(s.successfulAmount)} collected`} tone="good" />
-            <StatTile label="Failed / dropped" value={num(s.failed)} sub={s.attempts ? `${Math.round((s.failed / s.attempts) * 100)}% of attempts` : undefined} tone={s.failed > 50 ? "bad" : undefined} />
-            <StatTile
-              label="Last attempt"
-              value={sinceLast === null ? "—" : sinceLast < 1 ? "just now" : `${sinceLast} min ago`}
-              sub={s.lastAttemptAt ? `${s.lastAttemptAt.slice(11, 19)} IST` : "none in this range"}
-            />
-          </div>
+        <TabsContent value="paynow" className="space-y-4">
+          <PayNowPanel token={token} />
+        </TabsContent>
 
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-            <div className="flex items-baseline justify-between mb-2">
-              <p className="text-sm font-bold text-slate-800">Attempts per {data.bucketMinutes} minutes</p>
-              <p className="text-[11px] text-slate-400">Updated {istTime(data.fetchedAt)} IST{isFetching ? " · refreshing…" : ""}</p>
-            </div>
-            <div className="h-[220px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.buckets} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap={2}>
-                  <CartesianGrid vertical={false} stroke="#f1f5f9" />
-                  <XAxis dataKey="start" tickFormatter={istTime} tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} minTickGap={24} />
-                  <YAxis tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} width={44} allowDecimals={false} />
-                  <Tooltip content={<ChartTooltip />} cursor={{ fill: "#f8fafc" }} />
-                  <Bar dataKey="attempts" fill={BRAND} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
-                </BarChart>
-              </ResponsiveContainer>
+        <TabsContent value="feed" className="space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <p className="text-[13px] text-slate-500">
+              Every transaction on the PayU account, straight from PayU — including ones that never reach our server.
+              Test-mode payments (local testing) don&apos;t appear here; see All payments.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Select value={hours} onValueChange={(v) => { setHours(v); setPage(1); }}>
+                <SelectTrigger className="w-[140px] h-8 text-xs font-semibold bg-white">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {RANGES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 cursor-pointer select-none">
+                <input type="checkbox" checked={autoRefresh} onChange={(e) => setAutoRefresh(e.target.checked)} className="accent-[#FE5300]" />
+                Auto-refresh (1 min)
+              </label>
+              <button
+                onClick={() => refetch()}
+                disabled={isFetching}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} /> Refresh
+              </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
-            <Breakdown title="Source" items={data.bySource} total={s.attempts} />
-            <Breakdown title="Status" items={data.byStatus} total={s.attempts} />
-            <Breakdown title="Amount (₹)" items={data.byAmount} total={s.attempts} />
-            <Breakdown title="Payment mode" items={data.byMode} total={s.attempts} />
-            <Breakdown title="Top IPs" items={data.topIps} total={s.attempts} />
-          </div>
-
-          <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-              <p className="text-sm font-bold text-slate-800">
-                Transactions <span className="font-medium text-slate-400">({num(rows.length)}{data.truncated ? ", newest 2,000 + all successful" : ""})</span>
+          {isLoading ? (
+            <div className="h-[400px] flex items-center justify-center bg-white rounded-xl border border-slate-200">
+              <Loader size="lg" message="Fetching transactions from PayU… (longer ranges take up to ~30s)" />
+            </div>
+          ) : error ? (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
+              {error.message}
+              <p className="mt-1 text-[12px] font-medium text-red-600">
+                This only affects the PayU account feed. Our own records are in the All payments tab.
               </p>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
-                  <Search className="absolute left-2.5 top-2 h-4 w-4 text-slate-400" />
-                  <Input
-                    value={search}
-                    onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                    placeholder="Txn ID, PayU ID, IP, email…"
-                    className="pl-8 w-[210px] h-8 text-xs bg-slate-50 border-0 focus-visible:ring-1 focus-visible:ring-[#FE5300] focus-visible:ring-offset-0"
-                  />
+            </div>
+          ) : data && s ? (
+            <>
+              {s.alert ? (
+                <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                  <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-bold">Possible card testing in progress</p>
+                    <p className="text-[13px]">{s.alert} Check the source below and disable it in the PayU dashboard.</p>
+                  </div>
                 </div>
-                <Select value={status} onValueChange={(v) => { setStatus(v); setPage(1); }}>
-                  <SelectTrigger className="w-[120px] h-8 text-xs font-semibold bg-slate-50 border-0"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All statuses</SelectItem>
-                    {data.byStatus.map((x) => <SelectItem key={x.key} value={x.key}>{x.key}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-                <Select value={source} onValueChange={(v) => { setSource(v); setPage(1); }}>
-                  <SelectTrigger className="w-[190px] h-8 text-xs font-semibold bg-slate-50 border-0"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All sources</SelectItem>
-                    {data.bySource.map((x) => <SelectItem key={x.key} value={x.key}>{x.key}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader className="bg-slate-50">
-                  <TableRow>
-                    {["Time (IST)", "Status", "Amount", "Mode", "Source", "Txn ID / PayU ID", "Customer", "IP", "Reason"].map((h, i) => (
-                      <TableHead key={h} className={`font-bold text-slate-400 text-[10px] uppercase tracking-wider py-2 ${i === 0 ? "pl-4" : ""}`}>{h}</TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {pageRows.map((r) => (
-                    <TableRow key={r.id} className={r.success ? "bg-emerald-50/40" : "hover:bg-slate-50/80"}>
-                      <TableCell className="pl-4 py-2 whitespace-nowrap text-[11px] font-medium text-slate-600 tabular-nums">{r.addedon}</TableCell>
-                      <TableCell className="py-2">
-                        <span className={`px-2 py-0.5 rounded-sm text-[9px] font-black uppercase tracking-wider border ${statusStyle[r.status] ?? statusStyle.Pending}`}>{r.status}</span>
-                      </TableCell>
-                      <TableCell className="py-2 whitespace-nowrap text-[11px] font-bold text-slate-900 tabular-nums">{inr(r.amount)}</TableCell>
-                      <TableCell className="py-2 whitespace-nowrap text-[11px] text-slate-600">
-                        {r.mode}{r.issuingBank ? ` · ${r.issuingBank}` : ""}{r.card ? <span className="block text-[10px] font-mono text-slate-400">{r.card}</span> : null}
-                      </TableCell>
-                      <TableCell className="py-2 whitespace-nowrap text-[11px] text-slate-600">{r.source}</TableCell>
-                      <TableCell className="py-2 whitespace-nowrap text-[11px] font-mono text-slate-700">
-                        {r.txnid}<span className="block text-[10px] text-slate-400">{r.id}</span>
-                      </TableCell>
-                      <TableCell className="py-2 whitespace-nowrap text-[11px] text-slate-600">
-                        {r.name || "—"}<span className="block text-[10px] text-slate-400">{[r.email, r.phone].filter(Boolean).join(" · ")}</span>
-                      </TableCell>
-                      <TableCell className="py-2 whitespace-nowrap text-[10px] font-mono text-slate-600">{r.ip || "—"}</TableCell>
-                      <TableCell className="py-2 text-[11px] text-slate-500 max-w-[260px] truncate" title={r.reason}>
-                        {r.errorCode && r.errorCode !== "E000" ? <span className="font-mono text-slate-400 mr-1">{r.errorCode}</span> : null}{r.reason || "—"}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  {pageRows.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={9} className="h-[160px] text-center text-sm text-slate-500 font-medium">
-                        No transactions in this range.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          </div>
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between px-2">
-              <p className="text-[10px] text-slate-400 font-black uppercase tracking-[0.2em]">
-                Page <span className="text-slate-700">{page}</span> of <span className="text-slate-700">{totalPages}</span>
-              </p>
-              <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} />
-            </div>
-          )}
-        </>
-      ) : null}
+              ) : (
+                <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[13px] text-emerald-800">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span className="font-semibold">No unusual activity in the last 10 minutes</span>
+                  <span className="text-emerald-700">({num(s.last10Minutes)} attempts)</span>
+                </div>
+              )}
 
-      <PaymentsPanel token={token} />
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <StatTile label="Attempts" value={num(s.attempts)} sub={`${data.range.fromIst.slice(11, 16)} – ${data.range.toIst.slice(11, 16)} IST`} />
+                <StatTile label="Successful" value={num(s.successful)} sub={`${inr(s.successfulAmount)} collected`} tone="good" />
+                <StatTile label="Failed / dropped" value={num(s.failed)} sub={s.attempts ? `${Math.round((s.failed / s.attempts) * 100)}% of attempts` : undefined} tone={s.failed > 50 ? "bad" : undefined} />
+                <StatTile
+                  label="Last attempt"
+                  value={sinceLast === null ? "—" : sinceLast < 1 ? "just now" : `${sinceLast} min ago`}
+                  sub={s.lastAttemptAt ? `${s.lastAttemptAt.slice(11, 19)} IST` : "none in this range"}
+                />
+              </div>
+
+              <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+                <div className="flex items-baseline justify-between mb-2">
+                  <p className="text-sm font-bold text-slate-800">Attempts per {data.bucketMinutes} minutes</p>
+                  <p className="text-[11px] text-slate-400">Updated {istTime(data.fetchedAt)} IST{isFetching ? " · refreshing…" : ""}</p>
+                </div>
+                <div className="h-[220px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data.buckets} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap={2}>
+                      <CartesianGrid vertical={false} stroke="#f1f5f9" />
+                      <XAxis dataKey="start" tickFormatter={istTime} tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} minTickGap={24} />
+                      <YAxis tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} width={44} allowDecimals={false} />
+                      <Tooltip content={<ChartTooltip />} cursor={{ fill: "#f8fafc" }} />
+                      <Bar dataKey="attempts" fill={BRAND} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
+                <Breakdown title="Source" items={data.bySource} total={s.attempts} />
+                <Breakdown title="Status" items={data.byStatus} total={s.attempts} />
+                <Breakdown title="Amount (₹)" items={data.byAmount} total={s.attempts} />
+                <Breakdown title="Payment mode" items={data.byMode} total={s.attempts} />
+                <Breakdown title="Top IPs" items={data.topIps} total={s.attempts} />
+              </div>
+
+              <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+                  <p className="text-sm font-bold text-slate-800">
+                    Transactions <span className="font-medium text-slate-400">({num(rows.length)}{data.truncated ? ", newest 2,000 + all successful" : ""})</span>
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative">
+                      <Search className="absolute left-2.5 top-2 h-4 w-4 text-slate-400" />
+                      <Input
+                        value={search}
+                        onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                        placeholder="Txn ID, PayU ID, IP, email…"
+                        className="pl-8 w-[210px] h-8 text-xs bg-slate-50 border-0 focus-visible:ring-1 focus-visible:ring-[#FE5300] focus-visible:ring-offset-0"
+                      />
+                    </div>
+                    <Select value={status} onValueChange={(v) => { setStatus(v); setPage(1); }}>
+                      <SelectTrigger className="w-[120px] h-8 text-xs font-semibold bg-slate-50 border-0"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All statuses</SelectItem>
+                        {data.byStatus.map((x) => <SelectItem key={x.key} value={x.key}>{x.key}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <Select value={source} onValueChange={(v) => { setSource(v); setPage(1); }}>
+                      <SelectTrigger className="w-[190px] h-8 text-xs font-semibold bg-slate-50 border-0"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All sources</SelectItem>
+                        {data.bySource.map((x) => <SelectItem key={x.key} value={x.key}>{x.key}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader className="bg-slate-50">
+                      <TableRow>
+                        {["Time (IST)", "Status", "Amount", "Mode", "Source", "Txn ID / PayU ID", "Customer", "IP", "Reason"].map((h, i) => (
+                          <TableHead key={h} className={`font-bold text-slate-400 text-[10px] uppercase tracking-wider py-2 ${i === 0 ? "pl-4" : ""}`}>{h}</TableHead>
+                        ))}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {pageRows.map((r) => (
+                        <TableRow key={r.id} className={r.success ? "bg-emerald-50/40" : "hover:bg-slate-50/80"}>
+                          <TableCell className="pl-4 py-2 whitespace-nowrap text-[11px] font-medium text-slate-600 tabular-nums">{r.addedon}</TableCell>
+                          <TableCell className="py-2">
+                            <span className={`px-2 py-0.5 rounded-sm text-[9px] font-black uppercase tracking-wider border ${statusStyle[r.status] ?? statusStyle.Pending}`}>{r.status}</span>
+                          </TableCell>
+                          <TableCell className="py-2 whitespace-nowrap text-[11px] font-bold text-slate-900 tabular-nums">{inr(r.amount)}</TableCell>
+                          <TableCell className="py-2 whitespace-nowrap text-[11px] text-slate-600">
+                            {r.mode}{r.issuingBank ? ` · ${r.issuingBank}` : ""}{r.card ? <span className="block text-[10px] font-mono text-slate-400">{r.card}</span> : null}
+                          </TableCell>
+                          <TableCell className="py-2 whitespace-nowrap text-[11px] text-slate-600">{r.source}</TableCell>
+                          <TableCell className="py-2 whitespace-nowrap text-[11px] font-mono text-slate-700">
+                            {r.txnid}<span className="block text-[10px] text-slate-400">{r.id}</span>
+                          </TableCell>
+                          <TableCell className="py-2 whitespace-nowrap text-[11px] text-slate-600">
+                            {r.name || "—"}<span className="block text-[10px] text-slate-400">{[r.email, r.phone].filter(Boolean).join(" · ")}</span>
+                          </TableCell>
+                          <TableCell className="py-2 whitespace-nowrap text-[10px] font-mono text-slate-600">{r.ip || "—"}</TableCell>
+                          <TableCell className="py-2 text-[11px] text-slate-500 max-w-[260px] truncate" title={r.reason}>
+                            {r.errorCode && r.errorCode !== "E000" ? <span className="font-mono text-slate-400 mr-1">{r.errorCode}</span> : null}{r.reason || "—"}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                      {pageRows.length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={9} className="h-[160px] text-center text-sm text-slate-500 font-medium">
+                            No transactions in this range.
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between px-2">
+                  <p className="text-[10px] text-slate-400 font-black uppercase tracking-[0.2em]">
+                    Page <span className="text-slate-700">{page}</span> of <span className="text-slate-700">{totalPages}</span>
+                  </p>
+                  <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} />
+                </div>
+              )}
+            </>
+          ) : null}
+
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

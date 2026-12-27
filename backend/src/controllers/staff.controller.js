@@ -12,6 +12,15 @@ import {
   verifyRefresh,
 } from "../utils/tokens.js";
 import { parseUserAgent } from "./auth.controller.js";
+import { OWNER_ROLES, PAYU_MONITOR_PERMISSION } from "../middleware/payuMonitorAccess.js";
+
+// Only admin/superadmin may hand out admin roles or the PayU Monitor
+// permission. A staff member with Role Management keeps doing everything
+// else as before. Returns the requester's role from the database.
+async function requesterRole(req) {
+  const me = await Staff.findById(req.user?.sub).select("role").lean();
+  return me?.role;
+}
 
 function issueTokens(userId, role, permissions, sessionId) {
   const accessToken = signAccessToken({
@@ -114,13 +123,20 @@ const registerAdmin = async (req, res) => {
         .json({ success: false, message: "Staff Already exist" });
     }
     const hashedpassword = await bcrypt.hash(password, 10);
+    const byOwner = OWNER_ROLES.has(await requesterRole(req));
+    let role = req.body.role || "staff";
+    let permissions = req.body?.permissions ?? [];
+    if (!byOwner) {
+      if (OWNER_ROLES.has(role)) role = "staff";
+      if (Array.isArray(permissions)) permissions = permissions.filter((p) => p !== PAYU_MONITOR_PERMISSION);
+    }
     const user = new Staff({
       name,
       email,
       password: hashedpassword,
       phone,
-      role: req.body.role || "staff",
-      permissions: req.body?.permissions ?? [],
+      role,
+      permissions,
       designation,
     });
     await user.save();
@@ -352,6 +368,19 @@ const updateAdmin = async (req, res) => {
     }
     // Shift assignment only goes through the admin-only /api/shifts/assign
     if (req.body && "shift" in req.body) delete req.body.shift;
+    // Not admin/superadmin: can't edit an admin, make anyone an admin, or
+    // grant/remove PayU Monitor access (the account's current value is kept).
+    if (!OWNER_ROLES.has(await requesterRole(req))) {
+      if (OWNER_ROLES.has(admin.role)) {
+        return res.status(403).json({ success: false, message: "Only an admin can edit an admin account" });
+      }
+      if (req.body && OWNER_ROLES.has(req.body.role)) delete req.body.role;
+      if (req.body && Array.isArray(req.body.permissions)) {
+        const had = (admin.permissions || []).includes(PAYU_MONITOR_PERMISSION);
+        req.body.permissions = req.body.permissions.filter((p) => p !== PAYU_MONITOR_PERMISSION);
+        if (had) req.body.permissions.push(PAYU_MONITOR_PERMISSION);
+      }
+    }
     if (req.body?.password) {
       const hashedpassword = await bcrypt.hash(req.body.password, 10);
       req.body.password = hashedpassword;

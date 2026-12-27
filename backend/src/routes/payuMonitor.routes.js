@@ -1,41 +1,19 @@
-// Admin "PayU Monitor" (read-only PayU transaction feed).
-// Only the staff accounts listed in PAYU_MONITOR_EMAILS may use it -- by
-// default just admin1@musafirbaba.com. Role alone is not enough: other
-// admins and superadmins are refused too.
+// Admin "PayU Monitor" (read-only PayU transaction feed + payment records).
+// Access: admin/superadmin accounts, and staff given the "payu-monitor"
+// permission in Role Management (middleware/payuMonitorAccess.js).
 import { Router } from "express";
 import isAuthenticated from "../middleware/auth.middleware.js";
-import { Staff } from "../models/Staff.js";
+import { requirePayuMonitor } from "../middleware/payuMonitorAccess.js";
 import { getPayuActivity } from "../services/payuMonitor.service.js";
 import { listPayments } from "../services/paymentLedger.service.js";
 
-const allowedEmails = () =>
-  (process.env.PAYU_MONITOR_EMAILS || "admin1@musafirbaba.com")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-
-async function onlyPayuMonitorOwner(req, res, next) {
-  try {
-    if (!["admin", "superadmin", "staff"].includes(req.user?.role)) {
-      return res.status(403).json({ success: false, message: "Not allowed" });
-    }
-    const staff = await Staff.findById(req.user.sub).select("email isActive").lean();
-    const email = String(staff?.email || "").toLowerCase();
-    if (!staff || staff.isActive === false || !allowedEmails().includes(email)) {
-      return res.status(403).json({ success: false, message: "Not allowed" });
-    }
-    return next();
-  } catch (error) {
-    console.error("PayU monitor access check failed:", error.message);
-    return res.status(500).json({ success: false, message: "Server Error" });
-  }
-}
-
 const router = Router();
-router.use(isAuthenticated, onlyPayuMonitorOwner);
+router.use(isAuthenticated, requirePayuMonitor);
 
 // The sidebar asks this to decide whether to show the menu item.
-router.get("/access", (req, res) => res.json({ success: true, allowed: true }));
+router.get("/access", (req, res) =>
+  res.json({ success: true, allowed: true, owner: !!req.payuMonitorUser?.owner }),
+);
 
 // GET /api/payu-monitor/transactions?hours=2   (or ?from=ISO&to=ISO, max 24h)
 router.get("/transactions", async (req, res) => {
