@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Image from "next/image";
+import { GST_RATE, withGst } from "@/lib/groupPricing";
 
 interface Batch {
   _id: string;
@@ -735,11 +736,18 @@ export default function BookingClient({ pkg }: { pkg: Package }) {
                           </p>
                         </div>
                       </div>
+                      {/* Same total as checkout: 5% GST on top (lib/groupPricing). */}
+                      <div className="flex justify-between">
+                        <p className="text-sm text-gray-500">@GST 5%</p>
+                        <p className="text-sm text-gray-500">
+                          ₹{(form.watch("totalPrice") * GST_RATE).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                        </p>
+                      </div>
                       <div className="flex justify-between bg-primary/5 p-4 rounded-xl border border-primary/10">
                         <p className="text-md font-semibold">Total Price</p>
                         <p className="text-xl font-semibold">
                           {" "}
-                          ₹{form.watch("totalPrice").toLocaleString()}
+                          ₹{withGst(form.watch("totalPrice")).toLocaleString()}
                         </p>
                       </div>
                     </div>
