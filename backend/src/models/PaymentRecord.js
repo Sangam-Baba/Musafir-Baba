@@ -55,6 +55,17 @@ const paymentRecordSchema = new mongoose.Schema(
     returnedAt: Date,
     paidAt: Date,
     returns: { type: Number, default: 0 },
+    // Receipt email to the customer (services/paymentReceipt.service.js)
+    receiptEmail: {
+      status: { type: String }, // sending | sent | failed
+      to: String,
+      messageId: String,
+      error: String,
+      attempts: { type: Number, default: 0 },
+      lastAttemptAt: Date,
+      sentAt: Date,
+      by: String,
+    },
     events: [eventSchema],
     ip: String,
     userAgent: String,

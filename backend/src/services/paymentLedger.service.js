@@ -8,6 +8,7 @@
 import crypto from "node:crypto";
 import mongoose from "mongoose";
 import { PaymentRecord } from "../models/PaymentRecord.js";
+import { sendBookingReceipt } from "./paymentReceipt.service.js";
 
 // Service by the PayU success/failure address (surl/furl or the route hit).
 // model/total: where the full booking price lives, for "partial" detection.
@@ -200,6 +201,10 @@ export async function recordPaymentReturn(req) {
         { txnid: String(b.txnid) },
         { $inc: { returns: 1 }, $push: { events: { at: now, type: "returned", note: `${note} (kept Paid)` } } },
       );
+    }
+    // Receipt email: in the background, once per payment, never awaited.
+    if (outcome === "Paid") {
+      sendBookingReceipt({ txnid: b.txnid }).catch((e) => log("receipt email", e));
     }
     const asked = num(record?.amount);
     if (outcome === "Paid" && asked !== undefined && Math.abs(asked - num(b.amount)) > 0.01) {

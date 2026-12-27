@@ -1,10 +1,10 @@
 "use client";
 
 // "All payments": our own payment ledger (every service, test or live),
-// kept apart from the bookings. Read-only.
+// kept apart from the bookings. Read-only, apart from "Resend receipt".
 import React, { useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { RefreshCw, Search } from "lucide-react";
+import { Mail, RefreshCw, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -32,6 +32,7 @@ type Payment = {
   returnedAt?: string;
   paidAt?: string;
   returns?: number;
+  receiptEmail?: { status?: string; to?: string; error?: string; attempts?: number; sentAt?: string; lastAttemptAt?: string };
   events?: { at: string; type: string; note?: string }[];
   ip?: string;
   createdAt: string;
@@ -91,6 +92,7 @@ export default function PaymentsPanel({ token }: { token: string }) {
   const [status, setStatus] = useState("all");
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState<Payment | null>(null);
+  const [resend, setResend] = useState<{ busy: boolean; msg?: string; ok?: boolean }>({ busy: false });
 
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["payment-ledger", days, token],
@@ -107,6 +109,32 @@ export default function PaymentsPanel({ token }: { token: string }) {
       return body.data as Ledger;
     },
   });
+
+  // Website booking payments get a receipt email (backend services/paymentReceipt.service.js)
+  const RECEIPT_SERVICES = ["package", "membership", "plan-my-trip", "customised-tour", "vehicle", "visa"];
+  const receiptText = (p: Payment) => {
+    const r = p.receiptEmail;
+    if (!RECEIPT_SERVICES.includes(p.service)) return "Not sent for this service";
+    if (p.status !== "Paid") return "Sent once paid";
+    if (!r?.status) return "Not sent";
+    if (r.status === "sent") return `Sent to ${r.to}${r.sentAt ? ` · ${when(r.sentAt)}` : ""}`;
+    if (r.status === "sending") return "Sending…";
+    return `Failed${r.error ? `: ${r.error}` : ""}`;
+  };
+  const resendReceipt = async (p: Payment) => {
+    setResend({ busy: true });
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL}/payu-monitor/payments/${p._id}/resend-receipt`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const body = await res.json().catch(() => ({}));
+      setResend({ busy: false, ok: res.ok, msg: body?.message || (res.ok ? "Receipt sent" : "Not sent") });
+      refetch();
+    } catch {
+      setResend({ busy: false, ok: false, msg: "Network error" });
+    }
+  };
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -234,7 +262,7 @@ export default function PaymentsPanel({ token }: { token: string }) {
         </Table>
       </div>
 
-      <Dialog open={!!open} onOpenChange={(v) => !v && setOpen(null)}>
+      <Dialog open={!!open} onOpenChange={(v) => { if (!v) { setOpen(null); setResend({ busy: false }); } }}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           {open && (
             <>
@@ -266,6 +294,24 @@ export default function PaymentsPanel({ token }: { token: string }) {
                 <Field label="Error" value={open.payu?.errorMessage || open.payu?.field9} />
                 <Field label="Signature" value={open.signatureValid === undefined ? "—" : open.signatureValid ? "Valid" : "Invalid"} />
                 <Field label="IP" value={open.ip} mono />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Receipt email</p>
+                  <p className="mt-0.5 text-[12px] font-semibold text-slate-800 break-all">{receiptText(open)}</p>
+                  {resend.msg && (
+                    <p className={`mt-0.5 text-[11px] font-semibold ${resend.ok ? "text-emerald-700" : "text-red-600"}`}>{resend.msg}</p>
+                  )}
+                </div>
+                {open.status === "Paid" && RECEIPT_SERVICES.includes(open.service) && (
+                  <button
+                    onClick={() => resendReceipt(open)}
+                    disabled={resend.busy || open.receiptEmail?.status === "sending"}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                  >
+                    <Mail className="h-3.5 w-3.5" /> {resend.busy ? "Sending…" : open.receiptEmail?.status === "sent" ? "Resend receipt" : "Send receipt"}
+                  </button>
+                )}
               </div>
               {!!open.events?.length && (
                 <div className="mt-2">
