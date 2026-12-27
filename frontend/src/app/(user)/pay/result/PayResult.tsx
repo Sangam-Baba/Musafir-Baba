@@ -34,13 +34,36 @@ const ist = (iso: string) =>
 const MODES: Record<string, string> = { CC: "Credit card", DC: "Debit card", NB: "Net banking", UPI: "UPI", CASH: "Wallet", EMI: "EMI", BNPL: "Pay later" };
 const method = (d: Status) => (d.mode ? `${MODES[d.mode] || d.mode}${d.bankcode && d.bankcode !== d.mode ? ` · ${d.bankcode}` : ""}` : null);
 
-export default function PayResult({ reference }: { reference: string }) {
+const LAST_PAYMENT_KEY = "mb-pay-last";
+const REF_RE = /^[a-f0-9]{24}$/;
+
+// PayU's return sometimes arrives without details (and so without ?ref): fall
+// back to the payment this browser started in the last 2 hours.
+function lastStartedRef() {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST_PAYMENT_KEY) || "null");
+    if (v && REF_RE.test(v.ref) && Date.now() - Number(v.at) < 2 * 3600e3) return v.ref as string;
+  } catch {}
+  return "";
+}
+
+export default function PayResult({ reference: fromUrl }: { reference: string }) {
+  const [reference, setReference] = useState(REF_RE.test(fromUrl) ? fromUrl : "");
+  const [resolved, setResolved] = useState(REF_RE.test(fromUrl));
   const [data, setData] = useState<Status | null>(null);
-  const [missing, setMissing] = useState(!/^[a-f0-9]{24}$/.test(reference));
+  const [missing, setMissing] = useState(false);
   const [polls, setPolls] = useState(0);
 
   useEffect(() => {
-    if (missing) return;
+    if (resolved) return;
+    const last = lastStartedRef();
+    if (last) setReference(last);
+    else setMissing(true);
+    setResolved(true);
+  }, [resolved]);
+
+  useEffect(() => {
+    if (!resolved || missing || !reference) return;
     let stop = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const load = async (n: number) => {
@@ -61,7 +84,17 @@ export default function PayResult({ reference }: { reference: string }) {
       stop = true;
       if (timer) clearTimeout(timer);
     };
-  }, [reference, missing]);
+  }, [reference, missing, resolved]);
+
+  // Payment settled: this browser no longer needs to remember it.
+  useEffect(() => {
+    if (data && data.status !== "Pending") {
+      try {
+        const v = JSON.parse(localStorage.getItem(LAST_PAYMENT_KEY) || "null");
+        if (v?.ref === reference) localStorage.removeItem(LAST_PAYMENT_KEY);
+      } catch {}
+    }
+  }, [data, reference]);
 
   const st = data?.status;
   const gaveUp = st === "Pending" && polls >= MAX_POLLS;

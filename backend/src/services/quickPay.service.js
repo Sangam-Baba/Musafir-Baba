@@ -476,3 +476,34 @@ export async function recheck(payment) {
   else await QuickPayment.updateOne({ _id: payment._id }, { $set: { lastCheckedAt: new Date() } });
   return QuickPayment.findById(payment._id);
 }
+
+// ---------- Background re-check ----------
+// The browser return is not reliable (customer closes the tab, network drops,
+// PayU's UPI flow sometimes comes back with only an "error" field). Every 2
+// minutes, ask PayU about payments still Pending (2 minutes – 24 hours old).
+let reconcilerStarted = false;
+export function startReconciler({ everyMs = 2 * MIN, batch = 20 } = {}) {
+  if (reconcilerStarted) return;
+  reconcilerStarted = true;
+  const tick = async () => {
+    if (process.env.QUICK_PAY_ENABLED !== "true" || !process.env.PAYU_KEY) return;
+    try {
+      const due = await QuickPayment.find({
+        status: { $in: ["Pending"] },
+        createdAt: { $lte: since(2 * MIN), $gte: since(24 * 60 * MIN) },
+        $or: [{ lastCheckedAt: null }, { lastCheckedAt: { $exists: false } }, { lastCheckedAt: { $lte: since(2 * MIN) } }],
+      })
+        .sort({ createdAt: -1 })
+        .limit(batch);
+      for (const p of due) {
+        const updated = await recheck(p);
+        if (updated && updated.status !== "Pending") {
+          console.log("[quick-pay] background re-check settled", { reference: updated.reference, status: updated.status });
+        }
+      }
+    } catch (e) {
+      console.error("[quick-pay] background re-check failed:", e.message);
+    }
+  };
+  setInterval(tick, everyMs).unref();
+}

@@ -30,6 +30,7 @@ import {
   pauseState,
   recheck,
   setManualPause,
+  startReconciler,
   validateInput,
   verifyTurnstile,
 } from "../services/quickPay.service.js";
@@ -156,6 +157,7 @@ async function payuReturn(req, res) {
         method: req.method,
         contentType: req.get("content-type") || "",
         keys: Object.keys(fields).slice(0, 40),
+        error: String(fields.error || fields.error_Message || "").slice(0, 200),
       });
     }
     const payment = await handlePayuReturn(fields);
@@ -172,6 +174,25 @@ router.post("/payu/return", returnLimit, (req, res, next) => readPayuFields(req,
   next();
 }), payuReturn);
 router.get("/payu/return", returnLimit, payuReturn);
+
+// PayU webhook (server to server, set in the PayU dashboard -> Webhooks for
+// successful and failed payments). Same signed fields as the browser return,
+// checked the same way. Payments that are not Pay Now (other txnids) are
+// ignored, so it is safe if the webhook is set account-wide.
+router.post("/payu/webhook", (req, res, next) => readPayuFields(req, res, () => next()), async (req, res) => {
+  try {
+    const fields = { ...(req.body || {}) };
+    if (/^MBPN/.test(String(fields.txnid || ""))) {
+      const p = await handlePayuReturn(fields);
+      console.log("[quick-pay] webhook", { txnid: fields.txnid, status: fields.status, settled: p?.status });
+    }
+  } catch (e) {
+    console.error("[quick-pay] webhook failed:", e.message);
+  }
+  return res.status(200).send("OK");
+});
+
+startReconciler();
 
 router.get("/status/:ref", async (req, res) => {
   try {

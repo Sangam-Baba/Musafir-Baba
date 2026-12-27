@@ -25,6 +25,7 @@ import {
 import Turnstile, { type TurnstileHandle } from "./Turnstile";
 
 const API = process.env.NEXT_PUBLIC_BASE_URL;
+export const LAST_PAYMENT_KEY = "mb-pay-last";
 
 type Config = { enabled: boolean; siteKey: string; action: string; minAmount: number; maxAmount: number };
 type Fields = { name: string; phone: string; email: string; amount: string; purpose: string };
@@ -253,6 +254,10 @@ export default function PayForm() {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data?.payuUrl && data?.paymentData) {
+        // If PayU's return comes back without details, /pay/result finds the payment from this.
+        try {
+          localStorage.setItem(LAST_PAYMENT_KEY, JSON.stringify({ ref: data.ref, at: Date.now() }));
+        } catch {}
         setRedirecting(true);
         submitToPayu(data.payuUrl, data.paymentData);
         return; // leaving the page
