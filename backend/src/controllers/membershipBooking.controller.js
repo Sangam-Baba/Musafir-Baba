@@ -1,5 +1,18 @@
 import { Membership } from "../models/membership.js";
 import { MembershipBooking } from "../models/membershipBooking.js";
+import { isStaffRequest, withoutServerFields } from "../utils/userBookingFields.js";
+
+// Set by the server from the membership plan or by payment, never by a customer.
+const MEMBERSHIP_SERVER_FIELDS = [
+  "_id",
+  "userId",
+  "amount",
+  "paymentInfo",
+  "startDate",
+  "endDate",
+  "membershipStatus",
+  "expiredAt",
+];
 
 const createBooking = async (req, res) => {
   try {
@@ -35,7 +48,7 @@ const createBooking = async (req, res) => {
       amount: price,
       startDate,
       endDate,
-      ...req.body,
+      ...withoutServerFields(req, req.body, MEMBERSHIP_SERVER_FIELDS),
     });
     await membershipBooking.save();
 
@@ -93,9 +106,12 @@ const updateBooking = async (req, res) => {
         .status(400)
         .json({ success: false, message: "Bookings id not found" });
     }
-    const membershipBooking = await MembershipBooking.findByIdAndUpdate(
-      id,
-      req.body,
+    // Staff: unchanged. A customer: only their own booking, never the
+    // server-set fields (amount, payment, dates, status).
+    const staff = isStaffRequest(req);
+    const membershipBooking = await MembershipBooking.findOneAndUpdate(
+      staff ? { _id: id } : { _id: id, userId: req.user?.sub },
+      staff ? req.body : withoutServerFields(req, req.body, MEMBERSHIP_SERVER_FIELDS),
       {
         new: true,
         runValidators: true,

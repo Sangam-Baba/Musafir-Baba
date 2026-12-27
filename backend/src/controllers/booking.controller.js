@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { Booking } from "../models/Booking.js";
 import { Package } from "../models/Package.js";
 import { User } from "../models/User.js";
+import { withoutServerFields } from "../utils/userBookingFields.js";
 const createBooking = async (req, res) => {
   try {
     const userId = req.user.sub;
@@ -27,7 +28,7 @@ const createBooking = async (req, res) => {
       travellers,
       batchId,
       totalPrice,
-      ...req.body,
+      ...withoutServerFields(req, req.body, ["_id", "user", "paymentInfo", "bookingStatus"]),
     });
 
     const created = await Booking.findById(booking._id)
