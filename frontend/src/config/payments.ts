@@ -6,4 +6,4 @@ export const PAY_NOW_URL = "/pay";
 
 // Show the button only after the backend is switched on (QUICK_PAY_ENABLED=true + Turnstile keys);
 // /pay shows "not available right now" while the backend is off or paused.
-export const PAY_NOW_ENABLED = false;
+export const PAY_NOW_ENABLED = true;
