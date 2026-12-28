@@ -283,12 +283,19 @@ function BookingPage() {
     user: {
       _id: b.userId?._id,
       name: b.userId?.name,
-      email: b.userId?.name,
+      email: b.userId?.email,
     },
   }));
 
   const bookings = useMemo(
-    () => [...mappedGroup, ...mappedCustom],
+    // Newest first across both types (it used to list every group booking
+    // first, so customised bookings sat at the bottom of the page).
+    () =>
+      [...mappedGroup, ...mappedCustom].sort(
+        (a, b) =>
+          new Date(b.createdAt ?? b.bookingDate ?? 0).getTime() -
+          new Date(a.createdAt ?? a.bookingDate ?? 0).getTime(),
+      ),
     [mappedGroup, mappedCustom]
   );
 
