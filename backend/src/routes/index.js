@@ -6,6 +6,7 @@ import customizedApproveRoutes from "../schedules/customizedApprove.routes.js"; 
 import authRouter from "./auth.routes.js";
 import staffRouter from "./staff.routes.js";
 import payuMonitorRoutes from "./payuMonitor.routes.js";
+import quickPayRoutes from "./quickPay.routes.js"; // website "Pay Now" (off unless QUICK_PAY_ENABLED=true)
 import categoryRoute from "./category.routes.js";
 import bookingRoutes from "./booking.routes.js";
 import destinationRoutes from "./destination.routes.js";
@@ -123,6 +124,7 @@ router.use("/booking", bookingRoutes);
 router.use("/destination", destinationRoutes);
 router.use("/payment", paymentRoute);
 router.use("/payu-monitor", payuMonitorRoutes);
+router.use("/quick-pay", quickPayRoutes);
 router.use("/blogs", blogRoutes);
 router.use("/upload", uploadRoutes);
 router.use("/authors", authorRoutes);

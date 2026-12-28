@@ -211,16 +211,50 @@ const verifyOtp = async (req, res) => {
     user.isVerified = true;
     ((user.otp = undefined), (user.otpExpire = undefined));
     await user.save();
-    const { accessToken, refreshToken } = issueTokens(user._id, user.role);
+
+    // Sign the new user in exactly like login() does: a session record, the
+    // sessionId in the tokens and the user_refresh_token cookie. Without
+    // these every request after sign-up was refused ("Invalid session") and
+    // the refresh failed, so a new customer could not book or pay.
+    const ip =
+      req.headers["x-forwarded-for"]?.split(",")[0] ||
+      req.socket.remoteAddress ||
+      req.ip;
+    const sessionId = uuid();
+    await AuthLog.create({
+      userId: user._id,
+      sessionId,
+      success: true,
+      eventType: "login",
+      ip: ip,
+      userAgent: req.headers["user-agent"],
+    });
+    await Session.create({
+      userId: user._id,
+      sessionId,
+      ip: ip,
+      userAgent: req.headers["user-agent"],
+      status: "active",
+      loginAt: new Date(),
+      lastSeen: new Date(),
+    });
+    const { accessToken, refreshToken } = issueTokens(
+      user._id,
+      user.role,
+      sessionId,
+      user.name,
+    );
 
     const cookieOption = {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      domain: undefined,
       path: "/",
+      maxAge: 60 * 60 * 24 * 30 * 1000,
     };
 
-    res.cookie("refreshToken", refreshToken, cookieOption);
+    res.cookie("user_refresh_token", refreshToken, cookieOption);
     return res.status(200).json({
       success: true,
       message: "OTP verify",

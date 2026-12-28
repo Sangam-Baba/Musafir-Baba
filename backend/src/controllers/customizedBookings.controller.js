@@ -1,5 +1,6 @@
 import { CustomizedBookings } from "../models/CustomizedBookings.js";
 import mongoose from "mongoose";
+import { isStaffRequest, withoutServerFields } from "../utils/userBookingFields.js";
 const createCutomizedBooking = async (req, res) => {
   try {
     const userId = req.user.sub;
@@ -14,7 +15,7 @@ const createCutomizedBooking = async (req, res) => {
     const customizedBooking = await CustomizedBookings.create({
       userId: userId,
       customizedPackageId,
-      ...req.body,
+      ...withoutServerFields(req, req.body, ["_id", "userId", "paymentInfo", "bookingStatus"]),
     });
     const created = await CustomizedBookings.findById(customizedBooking._id)
       .populate({ path: "userId", select: "name email _id" })
@@ -33,7 +34,12 @@ const getCustomizedBookingsById = async (req, res) => {
     if (!id || !mongoose.Types.ObjectId.isValid(id))
       return res.status(400).json({ success: false, message: "Invalid Id" });
     const customizedBooking = await CustomizedBookings.findById(id);
-    if (!customizedBooking)
+    // A customer may read only their own booking (same reply as "not found").
+    const notMine =
+      customizedBooking &&
+      !isStaffRequest(req) &&
+      String(customizedBooking.userId) !== String(req.user?.sub);
+    if (!customizedBooking || notMine)
       return res
         .status(404)
         .json({ success: false, message: "Customized Booking not found" });

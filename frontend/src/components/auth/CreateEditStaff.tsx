@@ -231,7 +231,7 @@ const createStaff = async (
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authprization: `Bearer ${accessToken}`,
+        Authorization: `Bearer ${accessToken}`,
       },
       body: JSON.stringify(values),
     });
@@ -240,7 +240,7 @@ const createStaff = async (
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authprization: `Bearer ${accessToken}`,
+        Authorization: `Bearer ${accessToken}`,
       },
       body: JSON.stringify(values),
     });
@@ -307,6 +307,11 @@ import { NAV_GROUPS } from "@/config/navigation";
 const EXTRA_PERMISSIONS: Record<string, { label: string; permission: string }[]> = {
   Packages: [{ label: "Approve package changes", permission: "holidays-approve" }],
 };
+// Only admins/superadmins see (and may grant) these; the backend enforces it.
+// "payu-monitor": the PayU Monitor screen (payments, refunds-related data).
+const OWNER_ONLY_PERMISSIONS: Record<string, { label: string; permission: string }[]> = {
+  Settings: [{ label: "PayU Monitor", permission: "payu-monitor" }],
+};
 
 function CreateEditStaff({
   id,
@@ -318,6 +323,8 @@ function CreateEditStaff({
   role: "admin" | "user";
 }) {
   const accessToken = useAdminAuthStore((state) => state.accessToken) as string;
+  const myRole = useAdminAuthStore((state) => state.role);
+  const isOwner = myRole === "admin" || myRole === "superadmin";
   const QueryClient = useQueryClient();
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema) as Resolver<FormValues>,
@@ -392,6 +399,12 @@ function CreateEditStaff({
 
     // Action permissions that aren't a sidebar screen of their own
     for (const extra of EXTRA_PERMISSIONS[group.label] ?? []) {
+      if (!seenPermissions.has(extra.permission)) {
+        seenPermissions.add(extra.permission);
+        uniqueItems.push(extra);
+      }
+    }
+    for (const extra of isOwner ? OWNER_ONLY_PERMISSIONS[group.label] ?? [] : []) {
       if (!seenPermissions.has(extra.permission)) {
         seenPermissions.add(extra.permission);
         uniqueItems.push(extra);

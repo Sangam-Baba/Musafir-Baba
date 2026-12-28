@@ -15,6 +15,7 @@ import {
 import { Button } from "../ui/button";
 import { getStatusColor } from "@/app/admin/bookings/page";
 import { formatDate } from "@/app/admin/bookings/page";
+import { partialOf, paymentLabel } from "@/lib/bookingPayment";
 
 function GroupBookingDetails({
   group,
@@ -168,9 +169,9 @@ function GroupBookingDetails({
                   </p>
                   <Badge
                     variant="outline"
-                    className={getStatusColor(group.paymentInfo?.status)}
+                    className={getStatusColor(partialOf(group) ? "Pending" : group.paymentInfo?.status)}
                   >
-                    {group.paymentInfo?.status || "N/A"}
+                    {paymentLabel(group) || "N/A"}
                   </Badge>
                 </div>
               </div>
@@ -194,6 +195,22 @@ function GroupBookingDetails({
                       ₹{group.totalPrice.toLocaleString("en-IN")}
                     </p>
                   </div>
+                )}
+                {partialOf(group) && (
+                  <>
+                    <div className="space-y-1 pt-2 border-t">
+                      <p className="text-sm text-muted-foreground">Amount Paid</p>
+                      <p className="font-mono text-sm font-medium">
+                        ₹{partialOf(group)!.paid.toLocaleString("en-IN")}
+                      </p>
+                    </div>
+                    <div className="space-y-1 pt-2 border-t">
+                      <p className="text-sm text-muted-foreground">Balance Due</p>
+                      <p className="font-mono text-sm font-semibold text-amber-600">
+                        ₹{partialOf(group)!.due.toLocaleString("en-IN")}
+                      </p>
+                    </div>
+                  </>
                 )}
               </div>
             </div>

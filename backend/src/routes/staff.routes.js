@@ -19,7 +19,15 @@ import authorizedRoles from "../middleware/roleCheck.middleware.js";
 import { validateSession } from "../middleware/session.middleware.js";
 const staffRouter = Router();
 
-staffRouter.post("/", registerAdmin);
+// Creating a staff account needs a login with Role Management access (it
+// had no login check: anyone could create an account with any role).
+staffRouter.post(
+  "/",
+  isAuthenticated,
+  validateSession,
+  authorizedRoles(["admin", "superadmin"], "role"),
+  registerAdmin,
+);
 
 staffRouter.post("/refresh", refresh);
 
@@ -69,11 +77,13 @@ staffRouter.get(
   getAllAdmin,
 );
 staffRouter.post("/login", loginAdmin);
+// Editing staff (role, permissions, status) needs Role Management access;
+// before, any logged-in staff member could change anyone's role.
 staffRouter.patch(
   "/:id",
   isAuthenticated,
   validateSession,
-  authorizedRoles(["admin", "superadmin", "staff"]),
+  authorizedRoles(["admin", "superadmin"], "role"),
   updateAdmin,
 );
 staffRouter.delete(

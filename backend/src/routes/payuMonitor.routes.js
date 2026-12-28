@@ -1,40 +1,21 @@
-// Admin "PayU Monitor" (read-only PayU transaction feed).
-// Only the staff accounts listed in PAYU_MONITOR_EMAILS may use it -- by
-// default just admin1@musafirbaba.com. Role alone is not enough: other
-// admins and superadmins are refused too.
+// Admin "PayU Monitor" (read-only PayU transaction feed + payment records).
+// Access: admin/superadmin accounts, and staff given the "payu-monitor"
+// permission in Role Management (middleware/payuMonitorAccess.js).
 import { Router } from "express";
+import mongoose from "mongoose";
 import isAuthenticated from "../middleware/auth.middleware.js";
-import { Staff } from "../models/Staff.js";
+import { requirePayuMonitor } from "../middleware/payuMonitorAccess.js";
 import { getPayuActivity } from "../services/payuMonitor.service.js";
-
-const allowedEmails = () =>
-  (process.env.PAYU_MONITOR_EMAILS || "admin1@musafirbaba.com")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-
-async function onlyPayuMonitorOwner(req, res, next) {
-  try {
-    if (!["admin", "superadmin", "staff"].includes(req.user?.role)) {
-      return res.status(403).json({ success: false, message: "Not allowed" });
-    }
-    const staff = await Staff.findById(req.user.sub).select("email isActive").lean();
-    const email = String(staff?.email || "").toLowerCase();
-    if (!staff || staff.isActive === false || !allowedEmails().includes(email)) {
-      return res.status(403).json({ success: false, message: "Not allowed" });
-    }
-    return next();
-  } catch (error) {
-    console.error("PayU monitor access check failed:", error.message);
-    return res.status(500).json({ success: false, message: "Server Error" });
-  }
-}
+import { listPayments } from "../services/paymentLedger.service.js";
+import { sendBookingReceipt } from "../services/paymentReceipt.service.js";
 
 const router = Router();
-router.use(isAuthenticated, onlyPayuMonitorOwner);
+router.use(isAuthenticated, requirePayuMonitor);
 
 // The sidebar asks this to decide whether to show the menu item.
-router.get("/access", (req, res) => res.json({ success: true, allowed: true }));
+router.get("/access", (req, res) =>
+  res.json({ success: true, allowed: true, owner: !!req.payuMonitorUser?.owner }),
+);
 
 // GET /api/payu-monitor/transactions?hours=2   (or ?from=ISO&to=ISO, max 24h)
 router.get("/transactions", async (req, res) => {
@@ -51,6 +32,30 @@ router.get("/transactions", async (req, res) => {
     console.error("PayU monitor fetch failed:", error.message);
     return res.status(502).json({ success: false, message: error.message || "Could not reach PayU" });
   }
+});
+
+// GET /api/payu-monitor/payments?days=30&service=&status=&q=
+// Our own payment ledger (every service, test or live), apart from bookings.
+router.get("/payments", async (req, res) => {
+  try {
+    const data = await listPayments({
+      days: req.query.days,
+      service: req.query.service ? String(req.query.service) : undefined,
+      status: req.query.status ? String(req.query.status) : undefined,
+      q: req.query.q ? String(req.query.q).slice(0, 100) : undefined,
+    });
+    return res.json({ success: true, data });
+  } catch (error) {
+    console.error("Payment ledger fetch failed:", error.message);
+    return res.status(500).json({ success: false, message: "Could not load payments" });
+  }
+});
+
+// POST /api/payu-monitor/payments/:id/resend-receipt  (send the receipt email again)
+router.post("/payments/:id/resend-receipt", async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid id" });
+  const r = await sendBookingReceipt({ id: req.params.id }, { force: true, by: req.payuMonitorUser?.email || "admin" });
+  return res.status(r.ok ? 200 : 400).json({ success: r.ok, message: r.ok ? "Receipt sent" : r.error || "Not sent" });
 });
 
 export default router;

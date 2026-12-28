@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { submitPayuForm } from "@/lib/payuForm";
 
 interface Visa {
   _id: string;
@@ -374,14 +375,14 @@ export default function VisaBookingForm({
       });
 
       if (!paymentInitRes.ok) throw new Error("Payment init failed");
-      const { paymentData: resPaymentData } = await paymentInitRes.json();
+      const { paymentData: resPaymentData, payuUrl } = await paymentInitRes.json();
 
       setPaymentData({
         ...resPaymentData,
       });
 
       setTimeout(() => {
-        formRef.current?.submit();
+        submitPayuForm(formRef.current, payuUrl);
       }, 1000);
 
     } catch (error) {

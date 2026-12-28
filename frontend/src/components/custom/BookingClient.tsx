@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Image from "next/image";
+import { GST_RATE, withGst } from "@/lib/groupPricing";
 
 interface Batch {
   _id: string;
@@ -250,14 +251,19 @@ export default function BookingClient({ pkg }: { pkg: Package }) {
             <div className="flex gap-1 md:gap-8 items-start md:items-center w-full">
               {/* Package Image */}
               <div className="relative w-[120px] md:w-[200px] lg:w-[240px] aspect-4/3 h-[-webkit-fill-available] flex-shrink-0">
-                <Image
-                  src={pkg.coverImage?.url}
-                  alt={pkg.title}
-                  fill
-                  sizes="(max-width: 768px) 120px, (max-width: 1024px) 200px, 240px"
-                  className="object-cover rounded-r-lg shadow-md"
-                  unoptimized
-                />
+                {/* A package saved without a cover image has no url: show a plain box instead. */}
+                {pkg.coverImage?.url ? (
+                  <Image
+                    src={pkg.coverImage.url}
+                    alt={pkg.title}
+                    fill
+                    sizes="(max-width: 768px) 120px, (max-width: 1024px) 200px, 240px"
+                    className="object-cover rounded-r-lg shadow-md"
+                    unoptimized
+                  />
+                ) : (
+                  <div className="absolute inset-0 rounded-r-lg bg-gray-200" />
+                )}
 
                 {/* Borders */}
                 <div className="absolute inset-0 rounded-r-lg ring-2 ring-white/60 shadow-inner" />
@@ -730,11 +736,18 @@ export default function BookingClient({ pkg }: { pkg: Package }) {
                           </p>
                         </div>
                       </div>
+                      {/* Same total as checkout: 5% GST on top (lib/groupPricing). */}
+                      <div className="flex justify-between">
+                        <p className="text-sm text-gray-500">@GST 5%</p>
+                        <p className="text-sm text-gray-500">
+                          ₹{(form.watch("totalPrice") * GST_RATE).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                        </p>
+                      </div>
                       <div className="flex justify-between bg-primary/5 p-4 rounded-xl border border-primary/10">
                         <p className="text-md font-semibold">Total Price</p>
                         <p className="text-xl font-semibold">
                           {" "}
-                          ₹{form.watch("totalPrice").toLocaleString()}
+                          ₹{withGst(form.watch("totalPrice")).toLocaleString()}
                         </p>
                       </div>
                     </div>

@@ -34,6 +34,7 @@ import { formatDate } from "@/app/admin/bookings/page";
 import { GroupBooking } from "@/app/admin/bookings/page";
 import { CustomizedBooking } from "@/app/admin/bookings/page";
 import GroupBookingDetails from "@/components/User/GroupBookingDetails";
+import { partialOf, paymentLabel } from "@/lib/bookingPayment";
 import CustomizedBookingDetails from "@/components/User/CustomizedBookingDetails";
 
 const getMyBookings = async (accessToken: string) => {
@@ -301,10 +302,10 @@ function page() {
                       <TableCell>
                         <Badge
                           className={`${getStatusColor(
-                            booking.paymentInfo?.status
+                            partialOf(booking) ? "Pending" : booking.paymentInfo?.status
                           )} border-0`}
                         >
-                          {booking.paymentInfo?.status}
+                          {paymentLabel(booking)}
                         </Badge>
                       </TableCell>
 
@@ -332,6 +333,11 @@ function page() {
 
                       <TableCell className="text-right font-semibold text-slate-900 dark:text-white">
                         Rs.{Number(booking.totalPrice ?? 0).toFixed(2)}
+                        {partialOf(booking) && (
+                          <span className="block text-xs font-medium text-amber-600">
+                            Paid Rs.{partialOf(booking)!.paid.toFixed(2)} · Due Rs.{partialOf(booking)!.due.toFixed(2)}
+                          </span>
+                        )}
                       </TableCell>
 
                       <TableCell className="text-right font-semibold text-slate-900 dark:text-white">

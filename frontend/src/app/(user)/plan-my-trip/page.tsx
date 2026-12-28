@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/form";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useRouter } from "next/navigation";
+import { submitPayuForm } from "@/lib/payuForm";
 
 /* --- Your existing Zod schema and helper types remain unchanged --- */
 // (Use your fullSchema, types, and fetchPackages as-is)
@@ -500,10 +501,10 @@ export default function CustomTourStepper() {
         throw new Error(`Payment init failed: ${res.status}`);
       }
 
-      const { paymentData } = await res.json();
+      const { paymentData, payuUrl } = await res.json();
       setPaymentData(paymentData);
       setTimeout(() => {
-        formRef.current?.submit();
+        submitPayuForm(formRef.current, payuUrl);
       }, 1000);
     } catch (err) {
       // toast.error((err as Error).message);

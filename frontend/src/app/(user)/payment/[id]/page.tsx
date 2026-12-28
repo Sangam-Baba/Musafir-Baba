@@ -26,6 +26,8 @@ import { Batch } from "@/app/sitemap";
 import { Input } from "@/components/ui/input";
 import { check } from "zod";
 import { parseISO } from "date-fns";
+import { submitPayuForm } from "@/lib/payuForm";
+import { markupApplies, preTaxTotal, unitPrice } from "@/lib/groupPricing";
 
 interface BookingApiResponse {
   _id: string;
@@ -137,6 +139,14 @@ export default function CheckoutPage() {
   const [finalAmount, setFinalAmount] = useState(0);
   const [batch, setBatch] = useState<Batch | null>(null);
   const [paidPrice, setPaidPrice] = useState(0);
+  const [isPartial, setIsPartial] = useState(false);
+  // Full price incl. 5% GST, before any coupon (same formula as below).
+  const fullAmount = Math.ceil((baseAmount + addOnAmount) * 1.05);
+  // The amount to pay follows the total: after a coupon is applied or
+  // removed, and for partial payment (25%).
+  useEffect(() => {
+    setPaidPrice(isPartial ? Math.ceil(finalAmount * 0.25) : finalAmount);
+  }, [finalAmount, isPartial]);
 
   //Group Package
   const {
@@ -192,8 +202,14 @@ export default function CheckoutPage() {
           (total, addOn) => total + addOn.price * addOn.noOfPeople,
           0,
         ) ?? 0;
-      setBaseAmount(base);
-      const gst = Math.ceil((base + addOnsTotal) * 1.05);
+      // Fewer than 4 adults: the package markup applies, exactly as on the
+      // "Select Travellers" step (lib/groupPricing). 4+ adults: unchanged.
+      const markup = markupApplies(booking.travellers) && Number(Package.packagePercent) > 0;
+      const preTax = markup
+        ? preTaxTotal(selectedBatch, booking.travellers, Number(Package.packagePercent), addOnsTotal)
+        : base + addOnsTotal;
+      setBaseAmount(preTax - addOnsTotal);
+      const gst = Math.ceil(preTax * 1.05);
       setAddOnAmount(addOnsTotal);
       setFinalAmount(gst);
       setPaidPrice(gst);
@@ -252,10 +268,10 @@ export default function CheckoutPage() {
         throw new Error(`Payment init failed: ${res.status}`);
       }
 
-      const { paymentData } = await res.json();
+      const { paymentData, payuUrl } = await res.json();
       setPaymentData(paymentData);
       setTimeout(() => {
-        formRef.current?.submit();
+        submitPayuForm(formRef.current, payuUrl);
       }, 1000);
     } catch (err) {
       toast.error((err as Error).message);
@@ -291,7 +307,7 @@ export default function CheckoutPage() {
   };
 
   const handleRemoveCoupon = () => {
-    setFinalAmount(baseAmount + addOnAmount);
+    setFinalAmount(fullAmount);
     setAppliedCouponId(null);
     toast.success("Coupon removed");
   };
@@ -521,7 +537,11 @@ export default function CheckoutPage() {
                               {travellerType}
                             </span>
                             <span className="font-semibold text-foreground">
-                              ₹ {selectedBatch?.[travellerType]} X{" "}
+                              ₹ {unitPrice(
+                                selectedBatch?.[travellerType],
+                                Number(Package?.packagePercent) || 0,
+                                !!booking?.travellers && markupApplies(booking.travellers),
+                              )} X{" "}
                               {booking?.travellers?.[travellerType]}
                             </span>
                           </div>
@@ -558,13 +578,8 @@ export default function CheckoutPage() {
                       className="w-[30px]"
                       id="full-pay"
                       name="full-pay"
-                      onChange={(e) =>
-                        setPaidPrice(
-                          e.target.checked
-                            ? Math.ceil(finalAmount * 0.25)
-                            : finalAmount,
-                        )
-                      }
+                      checked={isPartial}
+                      onChange={(e) => setIsPartial(e.target.checked)}
                     />
                     <div>
                       <p>Partial Payment</p>
@@ -650,7 +665,7 @@ export default function CheckoutPage() {
                                     onClick={() =>
                                       handleCoupanValidation({
                                         id: offer._id,
-                                        amount: finalAmount,
+                                        amount: fullAmount,
                                         itemId: pkgId,
                                         itemType: "GROUP_PACKAGE",
                                       })
