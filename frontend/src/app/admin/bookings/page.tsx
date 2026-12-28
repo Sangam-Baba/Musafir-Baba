@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import Pagination from "@/components/common/Pagination";
 import ManualBooking from "@/components/admin/ManualBooking";
+import BookingDetailsDrawer from "@/components/admin/BookingDetailsDrawer";
 import {
   FleetEmptyState,
   FleetKpiStrip,
@@ -238,6 +239,7 @@ function BookingPage() {
     (state) => state.permissions
   ) as string[];
   const [searchTerm, setSearchTerm] = useState("");
+  const [selected, setSelected] = useState<{ type: "group" | "customized"; id: string } | null>(null);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(15);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -473,7 +475,8 @@ function BookingPage() {
                   {filteredData.map((booking, index) => (
                     <TableRow
                       key={booking._id}
-                      className="border-b border-slate-50 transition-colors last:border-0 hover:bg-orange-50/30"
+                      onClick={() => setSelected({ type: booking.type, id: booking._id })}
+                      className="cursor-pointer border-b border-slate-50 transition-colors last:border-0 hover:bg-orange-50/30"
                     >
                       <TableCell className="py-3 pl-4 text-[12px] tabular-nums text-slate-400">
                         {index + 1}
@@ -552,7 +555,11 @@ function BookingPage() {
             {/* Mobile list */}
             <div className="divide-y divide-slate-100 md:hidden">
               {filteredData.map((booking) => (
-                <div key={booking._id} className="flex items-start gap-3 px-4 py-3">
+                <div
+                  key={booking._id}
+                  onClick={() => setSelected({ type: booking.type, id: booking._id })}
+                  className="flex cursor-pointer items-start gap-3 px-4 py-3 active:bg-orange-50/40"
+                >
                   <div
                     className={cn(
                       "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ring-1 ring-inset",
@@ -606,6 +613,14 @@ function BookingPage() {
           </div>
         )}
       </FleetPanel>
+
+      <BookingDetailsDrawer
+        open={!!selected}
+        onOpenChange={(v) => !v && setSelected(null)}
+        type={selected?.type}
+        id={selected?.id}
+        token={accessToken}
+      />
     </FleetPage>
   );
 }

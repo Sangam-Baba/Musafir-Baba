@@ -8,6 +8,7 @@ import {
   createManualBooking,
 } from "../controllers/booking.controller.js";
 import { Router } from "express";
+import { getAdminBookingDetails } from "../controllers/bookingDetails.controller.js";
 import isAuthenticated from "../middleware/auth.middleware.js";
 import authorizedRoles from "../middleware/roleCheck.middleware.js";
 import { validateSession } from "../middleware/session.middleware.js";
@@ -33,6 +34,14 @@ bookingRoutes.get(
   validateSession,
   authorizedRoles(["admin", "superadmin"]),
   getAllBookings
+);
+// Admin booking details drawer (read-only, group or customized).
+bookingRoutes.get(
+  "/admin/details/:type/:id",
+  isAuthenticated,
+  validateSession,
+  authorizedRoles(["admin", "superadmin"]),
+  getAdminBookingDetails
 );
 bookingRoutes.get(
   "/:id",
