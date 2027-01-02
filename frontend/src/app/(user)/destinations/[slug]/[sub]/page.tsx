@@ -18,6 +18,7 @@ interface SubDestination {
   name: string;
   description?: string;
   content?: string;
+  pageTitle?: string;
   coverImage?: { url: string; alt?: string };
   metaTitle?: string;
   metaDescription?: string;
@@ -149,7 +150,9 @@ async function SubDestinationPage({ params }: { params: Params }) {
     <section>
       <Hero
         image={destination.coverImage?.url || "/Hero1.jpg"}
-        title={`Explore Packages in ${destination.name}`}
+        title={
+          destination.pageTitle || `Explore Packages in ${destination.name}`
+        }
         description={destination.description}
         height="lg"
         align="center"
