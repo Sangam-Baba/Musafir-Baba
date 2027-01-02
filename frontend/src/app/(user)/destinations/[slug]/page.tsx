@@ -20,6 +20,7 @@ interface Destination {
   city?: string;
   description: string;
   content?: string;
+  pageTitle?: string;
   coverImage: coverImage;
   metaTitle: string;
   metaDescription: string;
@@ -217,9 +218,10 @@ async function DestinationPage({
     <section>
       <Hero
         image={destination?.coverImage?.url || "/Hero1.jpg"}
-        title={`Explore Packages in ${
-          slug.charAt(0).toUpperCase() + slug.slice(1)
-        }`}
+        title={
+          destination?.pageTitle ||
+          `Explore Packages in ${slug.charAt(0).toUpperCase() + slug.slice(1)}`
+        }
         description={destination?.description}
         height="lg"
         align="center"

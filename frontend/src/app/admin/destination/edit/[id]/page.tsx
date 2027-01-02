@@ -64,6 +64,7 @@ interface Destination {
   popularAttractions: string[];
   thingsToDo: string[];
   faqSchema?: { question: string; answer: string }[];
+  pageTitle?: string;
 }
 
 const formSchema = z.object({
@@ -77,6 +78,7 @@ const formSchema = z.object({
   state: z.string().min(2, { message: "State must be at least 2 characters." }),
   city: z.string().min(2, { message: "City must be at least 2 characters." }),
   content: z.string().optional(),
+  pageTitle: z.string().optional(),
   coverImage: z
     .object({
       url: z.string().url(),
@@ -177,6 +179,7 @@ export default function EditDestination() {
       name: "",
       description: "",
       content: "",
+      pageTitle: "",
       country: "",
       state: "",
       city: "",
@@ -196,6 +199,7 @@ export default function EditDestination() {
     if (destination) {
       form.reset({
         ...destination,
+        pageTitle: destination.pageTitle ?? "",
         region: destination.region ?? "",
         parent: destination.parent ?? "",
       }); // simpler than calling setValue for each field
@@ -300,6 +304,17 @@ export default function EditDestination() {
                   onRegionChange={(v) => form.setValue("region", v)}
                 />
               </div>
+              <Field
+                label="Page Heading (H1)"
+                hint="Main heading on the page banner. Leave blank to use the default heading."
+                error={errors.pageTitle?.message}
+              >
+                <input
+                  {...form.register("pageTitle")}
+                  placeholder='Leave blank to use "Explore Packages in {Destination}"'
+                  className={dInput}
+                />
+              </Field>
               <Field label="Description" hint="Shown under the page heading." error={errors.description?.message}>
                 <textarea {...form.register("description")} placeholder="Description" className={dTextarea} />
               </Field>

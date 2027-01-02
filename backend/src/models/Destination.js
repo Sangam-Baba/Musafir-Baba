@@ -9,6 +9,9 @@ const destinationSchema = new mongoose.Schema(
     city: { type: String },
     description: { type: String },
     content: { type: String },
+    // On-page H1. Optional: when blank the page shows its default
+    // "Explore Packages in ..." heading.
+    pageTitle: { type: String, trim: true },
     coverImage: {
       alt: String,
       url: String,

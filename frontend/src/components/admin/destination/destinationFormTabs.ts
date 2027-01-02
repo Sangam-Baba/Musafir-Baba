@@ -16,6 +16,7 @@ export const DESTINATION_TAB_ORDER = DESTINATION_TABS.map((t) => t.value);
 // Top-level form field -> tab it is rendered in.
 export const DESTINATION_FIELD_TABS: Record<string, string> = {
   name: "basic",
+  pageTitle: "basic",
   description: "basic",
   content: "basic",
   country: "basic",

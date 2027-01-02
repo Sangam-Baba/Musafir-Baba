@@ -43,6 +43,7 @@ const formSchema = z.object({
     message: "Description must be at least 2 characters.",
   }),
   content: z.string().optional(),
+  pageTitle: z.string().optional(),
   country: z.string().min(2, {
     message: "Country must be at least 2 characters.",
   }),
@@ -125,6 +126,7 @@ export default function CreateDestination() {
       name: "",
       description: "",
       content: "",
+      pageTitle: "",
       country: "",
       state: "",
       city: "",
@@ -234,6 +236,17 @@ export default function CreateDestination() {
                   onRegionChange={(v) => form.setValue("region", v)}
                 />
               </div>
+              <Field
+                label="Page Heading (H1)"
+                hint="Main heading on the page banner. Leave blank to use the default heading."
+                error={errors.pageTitle?.message}
+              >
+                <input
+                  {...form.register("pageTitle")}
+                  placeholder='Leave blank to use "Explore Packages in {Destination}"'
+                  className={dInput}
+                />
+              </Field>
               <Field label="Description" hint="Shown under the page heading." error={errors.description?.message}>
                 <textarea {...form.register("description")} placeholder="Description" className={dTextarea} />
               </Field>
